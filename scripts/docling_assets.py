@@ -28,8 +28,22 @@ import models
 
 ENGINE = "docling-rs"
 RUNTIME = "libonnxruntime.dylib"
-REQUIRED_NOTICES = ("THIRD-PARTY-RUST.md", "docling.rs-LICENSE.txt", "onnxruntime-LICENSE.txt",
-                    "onnxruntime-ThirdPartyNotices.txt", "README.md")
+REQUIRED_NOTICES = ("THIRD-PARTY-RUST.md", "docling.rs-LICENSE.txt", "README.md")
+# Assembled from the Intel runtime directory under versioned names.
+INTEL_NOTICES = {"LICENSE": "LICENSE.txt", "ThirdPartyNotices.txt": "ThirdPartyNotices.txt",
+                 "onnxruntime-manifest.json": "build.json"}
+# Earlier unversioned names; removed so a reassembled tree carries no stale notice.
+STALE_NOTICES = ("onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt", "onnxruntime-build.json")
+
+
+def onnxruntime_notices(root):
+    """Notice file names, with their pinned SHA-256 where committed, for both ONNX Runtime builds."""
+    pins = json.loads((Path(root) / "upstream.json").read_text(encoding="utf-8"))["onnxruntime"]
+    intel = pins["intel_macos"]["version"]
+    names = {f"onnxruntime-{intel}-{suffix}": None for suffix in INTEL_NOTICES.values()}
+    for name, entry in pins["statically_linked"]["notices"]["files"].items():
+        names[name] = entry["sha256"]
+    return intel, names
 
 
 def _no_symlinks(path):
@@ -72,9 +86,11 @@ def assemble(root, resources):
     licenses = resources / "licenses"
     licenses.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / upstream["docling_rs"]["submodule"] / "LICENSE", licenses / "docling.rs-LICENSE.txt")
-    shutil.copyfile(runtime_dir / "LICENSE", licenses / "onnxruntime-LICENSE.txt")
-    shutil.copyfile(runtime_dir / "ThirdPartyNotices.txt", licenses / "onnxruntime-ThirdPartyNotices.txt")
-    shutil.copyfile(runtime_dir / "onnxruntime-manifest.json", licenses / "onnxruntime-build.json")
+    intel, _ = onnxruntime_notices(root)
+    for stale in STALE_NOTICES:
+        (licenses / stale).unlink(missing_ok=True)
+    for source_name, suffix in INTEL_NOTICES.items():
+        shutil.copyfile(runtime_dir / source_name, licenses / f"onnxruntime-{intel}-{suffix}")
     provenance = {target: json.loads((root / "build" / target / "engine/engine-manifest.json").read_text())
                   for target in build_engine.RELEASE_TARGETS}
     (licenses / "docling-rs-build.json").write_text(json.dumps(provenance, indent=2) + "\n")
@@ -121,8 +137,14 @@ def validate(root, component):
     _thin_x86_64(resources / "bin/macOS" / RUNTIME)
     _pe_x64(resources / "bin/Windows" / (ENGINE + ".exe"))
     models.verify(resources / "models")
-    for name in REQUIRED_NOTICES:
+    _, runtime_notices = onnxruntime_notices(root)
+    for name in (*REQUIRED_NOTICES, *runtime_notices):
         path = resources / "licenses" / name
-        if not path.is_file() or not path.stat().st_size:
+        if not path.is_file() or path.is_symlink() or not path.stat().st_size:
             raise ValueError("missing Docling notice: " + str(path))
+        if runtime_notices.get(name) and onnxruntime_intel.sha256(path) != runtime_notices[name]:
+            raise ValueError("ONNX Runtime notice does not match its pinned SHA-256: " + name)
+    for stale in STALE_NOTICES:
+        if (resources / "licenses" / stale).exists():
+            raise ValueError("stale unversioned ONNX Runtime notice: " + stale)
     return True

@@ -69,7 +69,7 @@ SHA-256. On macOS it then inspects the slice:
 
 It records the source pins, `BUILD_INFO.json`, the signature, the SHA-256 and
 the minimum macOS version in `onnxruntime-manifest.json`. That file ships as
-`Resources/licenses/onnxruntime-build.json`.
+`Resources/licenses/onnxruntime-1.29.0-build.json`.
 
 The Intel engine runs on ORT 1.29 while the other targets use 1.31. This works
 because the `ort` crate requires only API 17 or later. The models' numerical

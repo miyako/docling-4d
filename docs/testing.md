@@ -111,7 +111,7 @@ compiled and loaded from the unpacked ZIP in run 47552055936.
 
 1. Review the Windows engine's dependencies natively (`dumpbin /dependents`).
 2. Record Intel macOS and Windows 4D loading when those runtimes are available.
-3. Before a release: check the ONNX Runtime 1.31.0 third-party notices against
-   the shipped 1.29.0 list, look at the icon artwork, and run **Build** on main
-   (only with authorization). Dependency manager installation can be tested
+3. Before a release: look at the icon artwork, and run **Build** on main
+   (only with authorization). Both ONNX Runtime notice sets (1.31.0 and
+   1.29.0) now ship. Dependency manager installation can be tested
    only after a release is published.

@@ -41,6 +41,14 @@ class DoclingAssetsTests(unittest.TestCase):
         (resources / "bin/Windows/docling-rs.exe").write_bytes(bytes(pe))
         for name in docling_assets.REQUIRED_NOTICES:
             (resources / "licenses" / name).write_text("notice")
+        _, runtime_notices = docling_assets.onnxruntime_notices(ROOT)
+        committed = ROOT / "component/docling-4d/Resources/licenses"
+        for name, digest in runtime_notices.items():
+            target = resources / "licenses" / name
+            if digest:
+                shutil.copyfile(committed / name, target)
+            else:
+                target.write_text("notice")
         self.resources = resources
         patcher = patch.object(docling_assets.models, "verify", return_value={"status": "passed"})
         self.verify = patcher.start()
@@ -62,13 +70,41 @@ class DoclingAssetsTests(unittest.TestCase):
 
     def test_missing_pieces_fail(self):
         for relative in ("bin/Windows/docling-rs.exe", "bin/macOS/libonnxruntime.dylib",
-                         "licenses/onnxruntime-ThirdPartyNotices.txt", "licenses/THIRD-PARTY-RUST.md"):
+                         "licenses/onnxruntime-1.29.0-ThirdPartyNotices.txt",
+                         "licenses/onnxruntime-1.31.0-ThirdPartyNotices.txt",
+                         "licenses/onnxruntime-1.31.0-LICENSE.txt", "licenses/THIRD-PARTY-RUST.md"):
             with self.subTest(relative=relative):
                 backup = (self.resources / relative).read_bytes()
                 (self.resources / relative).unlink()
                 with self.assertRaises(ValueError):
                     docling_assets.validate(ROOT, self.component)
                 (self.resources / relative).write_bytes(backup)
+
+    def test_both_onnx_runtime_notice_sets_are_required(self):
+        intel, names = docling_assets.onnxruntime_notices(ROOT)
+        self.assertEqual(intel, "1.29.0")
+        self.assertIn("onnxruntime-1.29.0-ThirdPartyNotices.txt", names)
+        self.assertIn("onnxruntime-1.29.0-build.json", names)
+        self.assertTrue(names["onnxruntime-1.31.0-ThirdPartyNotices.txt"])
+
+    def test_committed_1_31_notices_match_their_pins(self):
+        _, names = docling_assets.onnxruntime_notices(ROOT)
+        committed = ROOT / "component/docling-4d/Resources/licenses"
+        for name, digest in names.items():
+            if digest:
+                with self.subTest(name=name):
+                    self.assertEqual(docling_assets.onnxruntime_intel.sha256(committed / name), digest)
+
+    def test_tampered_1_31_notice_fails(self):
+        with (self.resources / "licenses/onnxruntime-1.31.0-ThirdPartyNotices.txt").open("a") as stream:
+            stream.write("tampered")
+        with self.assertRaisesRegex(ValueError, "pinned SHA-256"):
+            docling_assets.validate(ROOT, self.component)
+
+    def test_stale_unversioned_notice_fails(self):
+        (self.resources / "licenses/onnxruntime-ThirdPartyNotices.txt").write_text("old")
+        with self.assertRaisesRegex(ValueError, "stale"):
+            docling_assets.validate(ROOT, self.component)
 
     def test_model_verification_failure_propagates(self):
         self.verify.side_effect = ValueError("model bundle does not match")

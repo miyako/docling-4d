@@ -34,7 +34,22 @@
         "windows-x64"
       ],
       "how": "ort-sys 2.0.0-rc.15 download-binaries, pinned by the upstream Cargo.lock",
-      "upstream_commit": "402979ac1bef89dcd55add41eaa7277c407599eb"
+      "upstream_commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+      "notices": {
+        "source": "Microsoft's official onnxruntime 1.31.0 wheel on PyPI (the GitHub repository was removed); the notices describe the 1.31.0 source tree that the ort-sys prebuilt is built from",
+        "wheel": "https://files.pythonhosted.org/packages/6c/44/1e9e762b95b7da0a8424913a1ed7c38cdaf88624a3c41ddba24ebac88bc9/onnxruntime-1.31.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "wheel_sha256": "5e129d6c56abd53e659cb70f00a108d6824086470ff99c2e47a82e5786563db3",
+        "files": {
+          "onnxruntime-1.31.0-LICENSE.txt": {
+            "member": "onnxruntime/LICENSE",
+            "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+          },
+          "onnxruntime-1.31.0-ThirdPartyNotices.txt": {
+            "member": "onnxruntime/ThirdPartyNotices.txt",
+            "sha256": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3"
+          }
+        }
+      }
     },
     "intel_macos": {
       "version": "1.29.0",
