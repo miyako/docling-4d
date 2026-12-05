@@ -92,8 +92,8 @@ packaged:
 | Native adapter and engine build, Windows x64 | passed | CI run 47543037161, native job on `windows-2022` (build and adapter tests; DLL review below is separate) |
 | Model fetch through the pinned downloader | passed | CI run 47543037161: all 71 files verified, on the Intel job and in assembly (run 47539330083 had first failed on the 12 Liberation fonts, which were then pinned to Debian's digests) |
 | Universal lipo assembly | passed | CI run 47543037161, assembly job on `macos-15` |
-| Component-stage contract vectors on assembled arm64 resources | failed, then fixed | run 47543037161: `test_contract.py` was given `Resources/bin` (the assemble output) and looked for `bin/bin`; fixed in `a1a42f0`, next run re-checks |
-| 4D source host test | not_run | no tool4d |
+| Component-stage contract vectors on assembled arm64 resources | passed | CI run 47546896042 (`e0acb75`); run 47543037161 had failed on a `Resources/bin/bin` path, fixed in `a1a42f0` |
+| 4D source host test | failed, then fixed | CI run 47546896042, tool4d on macOS arm64: Smoke finished with `success:true`, all 13 feature cases and every feature assertion (negative, async, terminate) passed. The runner then rejected `/fileArgument/stderr`, which the contract expected empty although the engine writes `start:`/`ok:` progress lines there. Fixed in `a968542`; the remaining execution assertions are re-checked in the next run |
 | 4D compilation (`x86_64_generic`, `arm64_macOS_lib`) | not_run | no tool4d |
 | ZIP/package integrity | not_run | needs assembled resources |
 | Compiled 4D host test (unpacked ZIP) | not_run | no tool4d |
@@ -103,10 +103,8 @@ packaged:
 | Dependency manager installation | not_run | nothing published |
 | Signing and notarization | not_run | optional, and not configured |
 
-The 4D code was checked only by a static lint in the authoring sandbox
-(balanced blocks, parentheses, declared variables). It has **not** been
-through the 4D compiler or executed in 4D. The first tool4d run (CI with
-`FOURD_ENABLED=true`, or `accept_local.py` on Apple Silicon) is the real check.
+The 4D code first ran in real 4D (interpreted, tool4d on macOS arm64) in CI
+run 47546896042. It has not yet been through the 4D compiler.
 
 ## Next evidence to collect
 
