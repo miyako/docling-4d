@@ -163,8 +163,10 @@ def verify(directory, manifest_path=MANIFEST):
     problems += [f"unexpected: {name}" for name in sorted(actual - set(expected))]
     for name in sorted(actual & set(expected)):
         path = directory / name
-        if path.stat().st_size != expected[name]["size"] or sha256(path) != expected[name]["sha256"]:
-            problems.append(f"mismatch: {name}")
+        size, digest = path.stat().st_size, sha256(path)
+        if size != expected[name]["size"] or digest != expected[name]["sha256"]:
+            problems.append(f"mismatch: {name} (expected {expected[name]['size']} bytes sha256 "
+                            f"{expected[name]['sha256']}, found {size} bytes sha256 {digest})")
     if problems:
         raise ValueError("model bundle does not match " + str(manifest_path) + ":\n  " + "\n  ".join(problems))
     return {"files": len(expected), "totalSize": manifest["totalSize"], "status": "passed"}
