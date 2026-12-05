@@ -13,7 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("host_runner", ROOT / "scripts/test_4d.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
-CONTRACT = json.loads((ROOT / "tests/host/contract.json").read_text(encoding="utf-8"))
+# The runner is generic: its behaviour is pinned against the initialized
+# template's exact-case contract (a frozen fixture), independent of this
+# destination's Docling feature contract, which LiveContractTests checks.
+TEMPLATE_CONTRACT = ROOT / "tests/data/template-host-contract.json"
+CONTRACT = json.loads(TEMPLATE_CONTRACT.read_text(encoding="utf-8"))
+LIVE_CONTRACT = json.loads((ROOT / "tests/host/contract.json").read_text(encoding="utf-8"))
 
 
 def valid_status(compiled=False):
@@ -235,6 +240,7 @@ class HostRunnerTests(unittest.TestCase):
         self.config = config
         (self.root / "template.json").write_text(json.dumps(config), encoding="utf-8")
         shutil.copytree(ROOT / "tests/host", self.root / "tests/host")
+        shutil.copy2(TEMPLATE_CONTRACT, self.root / "tests/host/contract.json")
         source = self.root / "component" / config["repository"]
         source.mkdir(parents=True)
         (source / "marker").write_text("source", encoding="utf-8")
@@ -284,6 +290,27 @@ class HostRunnerTests(unittest.TestCase):
 
     def run_host(self, component=None):
         return runner.test_4d(self.root, "/fake/tool4d", component)
+
+    def test_feature_fixtures_are_staged_under_a_quoted_path(self):
+        fixtures = self.root / "tests/fixtures"
+        fixtures.mkdir()
+        (fixtures / "sample.pdf").write_bytes(b"%PDF fixture")
+        seen = {}
+
+        def host(args, **kwargs):
+            request_path = Path(next(arg.split("=", 1)[1] for arg in args if arg.startswith("--user-param=")))
+            request = json.loads(request_path.read_text(encoding="utf-8"))
+            staged = Path(request["fixtures"])
+            seen["parent"] = staged.parent == request_path.parent
+            seen["bytes"] = (staged / "sample.pdf").read_bytes()
+            seen["name"] = staged.name
+            return self.fake_host(args, **kwargs)
+
+        with patch.object(runner.subprocess, "run", side_effect=host):
+            self.run_host()
+        self.assertTrue(seen["parent"])
+        self.assertEqual(seen["bytes"], b"%PDF fixture")
+        self.assertIn("日本語", seen["name"])
 
     def test_quotes_are_posix_only_but_unicode_and_spaces_are_universal(self):
         for windows in (True, False):
@@ -382,3 +409,35 @@ class HostRunnerTests(unittest.TestCase):
             Path(request["status"]).symlink_to(self.root / "template.json")
         with patch.object(runner.subprocess, "run", side_effect=linked), self.assertRaisesRegex(ValueError, "symlinks"):
             self.run_host()
+
+
+class LiveContractTests(unittest.TestCase):
+    """This destination's Docling host contract and runner extensions."""
+
+    def test_live_contract_is_semantic_and_complete(self):
+        feature, execution = LIVE_CONTRACT["feature"], LIVE_CONTRACT["execution"]
+        self.assertNotIn("cases", feature)
+        self.assertEqual(feature["caseCount"], 13)
+        self.assertTrue(feature["caseAssertions"] and feature["assertions"] and execution["assertions"])
+        paths = {entry["path"] for entry in feature["assertions"] + execution["assertions"]}
+        for required in ("/version/stdout", "/renamedExecutable", "/corrupt/error/code", "/cancel/error/code",
+                         "/terminate", "/callbackCounts", "/rejectedArguments", "/rejectedNul",
+                         "/missingFile", "/missingArguments", "/launch/error/code", "/folderRoundTrip"):
+            self.assertIn(required, paths)
+        self.assertEqual(runner.host_timeout(LIVE_CONTRACT), 3600)
+
+    def test_live_contract_rejects_an_incomplete_status(self):
+        status = {"success": True, "finished": True, "compiled": False,
+                  "cases": [{"ok": True, "stdout": "x", "stderr": "", "exitCode": 0, "value": {"type": "text"},
+                             "meta": {"upstreamVersion": "2.94.2", "format": "md"}}] * 13}
+        with self.assertRaises(ValueError):
+            runner.validate_status(status, LIVE_CONTRACT, False)
+        status["cases"] = status["cases"][:12]
+        with self.assertRaises(ValueError):
+            runner.validate_status(status, LIVE_CONTRACT, False)
+
+    def test_host_timeout_is_bounded(self):
+        self.assertEqual(runner.host_timeout({}), 120)
+        for value in (0, -1, 86401, 1.5, "60", True):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                runner.host_timeout({"hostTimeoutSeconds": value})

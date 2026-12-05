@@ -177,6 +177,14 @@ def _host_path_prefix(label, windows=None):
     return label + " 日本語 ' \" quote"
 
 
+def host_timeout(contract):
+    """Finite tool4d bound: 120 s, or the contract's hostTimeoutSeconds (1..86400)."""
+    value = contract.get("hostTimeoutSeconds", 120) if isinstance(contract, dict) else 120
+    if type(value) is not int or not 0 < value <= 86400:
+        raise ValueError("hostTimeoutSeconds must be an integer from 1 to 86400")
+    return value
+
+
 def test_4d(root, tool4d, component=None):
     _no_symlinks(root, recursive=False)
     root = Path(root).resolve()
@@ -218,13 +226,19 @@ def test_4d(root, tool4d, component=None):
         executable.chmod(0o755)
         request = host / (_host_path_prefix("host request") + ".json")
         staged_output = host / (_host_path_prefix("host status") + ".json")
-        request.write_text(json.dumps({"status": str(staged_output),
-                                      "expectCompiled": component is not None,
-                                      "executable": str(executable)}, ensure_ascii=False) + "\n",
-                           encoding="utf-8")
+        host_request = {"status": str(staged_output), "expectCompiled": component is not None,
+                        "executable": str(executable)}
+        # Feature fixtures (optional) are staged under a Unicode/quote path too.
+        fixtures = root / "tests" / "fixtures"
+        if fixtures.is_dir():
+            _no_symlinks(fixtures)
+            staged_fixtures = host / _host_path_prefix("fixtures")
+            shutil.copytree(fixtures, staged_fixtures)
+            host_request["fixtures"] = str(staged_fixtures)
+        request.write_text(json.dumps(host_request, ensure_ascii=False) + "\n", encoding="utf-8")
         subprocess.run([str(Path(tool4d).resolve()), str(host / "Project" / "Host.4DProject"),
                         "--skip-onstartup", "--startup-method=Smoke", "--dataless",
-                        "--user-param=" + str(request)], check=True, timeout=120)
+                        "--user-param=" + str(request)], check=True, timeout=host_timeout(contract))
         _no_symlinks(staged_output, recursive=False)
         if not staged_output.is_file() or staged_output.is_symlink():
             raise ValueError("tool4d did not write host-status.json; host execution is unverified")
