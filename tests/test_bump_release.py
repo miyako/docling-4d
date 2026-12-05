@@ -19,6 +19,9 @@ import rename_feature
 
 class BumpReleaseTests(unittest.TestCase):
     def setUp(self):
+        if json.loads((ROOT / "template.json").read_text())["initialized"]:
+            self.skipTest("fresh-template release fixtures require retained cli-starters/; "
+                          "see test_destination_release.py")
         self.root = ROOT / (".bump-release-test-" + uuid.uuid4().hex)
         self.root.mkdir()
         self.addCleanup(shutil.rmtree, self.root)

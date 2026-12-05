@@ -8,6 +8,7 @@ import platform
 import re
 import shutil
 import subprocess
+import tempfile
 
 from ci_config import ROOT, TARGETS, load_config
 from build_provenance import record, source_digest
@@ -31,7 +32,33 @@ def native_target():
     raise ValueError(f"unsupported native host: {system}/{machine}")
 
 
-def smoke_test(executable, version, contract, prefix=()):
+STAGES = ("build", "component")
+
+
+def substitute(value, substitutions):
+    """Replace $NAME placeholders inside every string of a JSON value."""
+    if isinstance(value, str):
+        for name, replacement in substitutions.items():
+            value = value.replace("$" + name, replacement)
+        return value
+    if isinstance(value, list):
+        return [substitute(item, substitutions) for item in value]
+    if isinstance(value, dict):
+        return {key: substitute(item, substitutions) for key, item in value.items()}
+    return value
+
+
+def smoke_test(executable, version, contract, prefix=(), stage="build", fixtures=None):
+    """Run the CLI contract vectors.
+
+    ``stage:"build"`` cases (the default) run against the bare native build.
+    ``stage:"component"`` cases need the assembled component resources (the
+    adapter beside its engine and model bundle); they run only when the
+    runner is asked for that stage (scripts/test_contract.py) and are counted
+    as the feature vectors of the contract. A component case may carry a
+    ``request`` object, written to ``$REQUEST``; ``$FIXTURES``, ``$WORK`` and
+    ``$REQUEST`` are substituted in its request, arguments and expectations.
+    """
     data = json.loads(Path(contract).read_text(encoding="utf-8"))
     cases = data.get("cases") if isinstance(data, dict) else None
     if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(cases, list) or not cases:
@@ -41,33 +68,46 @@ def smoke_test(executable, version, contract, prefix=()):
             or not any(isinstance(case, dict) and type(case.get("exitCode")) is int
                        and case["exitCode"] > 0 for case in cases)):
         raise ValueError("CLI contract needs feature success and failure vectors, not only --version")
+    if stage not in STAGES:
+        raise ValueError("unknown CLI contract stage")
     for case in cases:
         if (not isinstance(case, dict) or not isinstance(case.get("args"), list)
                 or any(not isinstance(arg, str) for arg in case["args"])
-                or type(case.get("exitCode")) is not int):
-            raise ValueError("invalid CLI contract arguments/status")
-        def expected(field):
-            value = case[field]
-            if isinstance(value, dict):
-                value = json.loads(json.dumps(value).replace("$VERSION", version))
-                return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-            if not isinstance(value, str):
-                raise ValueError("CLI contract streams must be Text or JSON objects")
-            return value.encode("utf-8")
-        def stream_matches(field, actual):
-            pattern_key = field + "Pattern"
-            if pattern_key in case:
-                if field in case or not isinstance(case[pattern_key], str) or not case[pattern_key]:
-                    raise ValueError("choose an exact stream or a nonempty stream Pattern, not both")
-                try:
-                    return re.fullmatch(case[pattern_key], actual.decode("utf-8")) is not None
-                except (UnicodeDecodeError, re.error) as error:
-                    raise ValueError("invalid UTF-8 stream or contract regex: " + str(error)) from error
-            return actual == expected(field)
-        result = subprocess.run([*prefix, str(executable), *case["args"]], capture_output=True, timeout=20)
-        if (result.returncode != case["exitCode"] or not stream_matches("stdout", result.stdout)
-                or not stream_matches("stderr", result.stderr)):
-            raise ValueError(f"CLI contract failed: {case['args']!r}: {result!r}")
+                or type(case.get("exitCode")) is not int
+                or case.get("stage", "build") not in STAGES):
+            raise ValueError("invalid CLI contract arguments/status/stage")
+        if case.get("stage", "build") != stage and not (stage == "component" and case.get("stage", "build") == "build"):
+            continue
+        with tempfile.TemporaryDirectory(prefix="docling contract ") as work:
+            substitutions = {"VERSION": version, "WORK": work,
+                             "FIXTURES": str(Path(fixtures).resolve()) if fixtures else "",
+                             "REQUEST": str(Path(work) / "request.json")}
+            case = substitute(case, substitutions)
+            if "request" in case:
+                Path(substitutions["REQUEST"]).write_text(json.dumps(case["request"]), encoding="utf-8")
+            def expected(field):
+                value = case[field]
+                if isinstance(value, dict):
+                    return (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+                if not isinstance(value, str):
+                    raise ValueError("CLI contract streams must be Text or JSON objects")
+                return value.encode("utf-8")
+            def stream_matches(field, actual):
+                pattern_key = field + "Pattern"
+                if pattern_key in case:
+                    if field in case or not isinstance(case[pattern_key], str) or not case[pattern_key]:
+                        raise ValueError("choose an exact stream or a nonempty stream Pattern, not both")
+                    try:
+                        return re.fullmatch(case[pattern_key], actual.decode("utf-8")) is not None
+                    except (UnicodeDecodeError, re.error) as error:
+                        raise ValueError("invalid UTF-8 stream or contract regex: " + str(error)) from error
+                return actual == expected(field)
+            timeout = 600 if case.get("stage") == "component" else 20
+            result = subprocess.run([*prefix, str(Path(executable).resolve()), *case["args"]], capture_output=True, timeout=timeout,
+                                    cwd=work)
+            if (result.returncode != case["exitCode"] or not stream_matches("stdout", result.stdout)
+                    or not stream_matches("stderr", result.stderr)):
+                raise ValueError(f"CLI contract failed: {case['args']!r}: {result!r}")
 
 
 def require_toolchain(language):
@@ -156,7 +196,7 @@ def build(root, target, language=None, cross=False):
         contract = root / "tests/cli-contract.json"
         if not contract.is_file():
             raise ValueError("tests/cli-contract.json is required; define feature smoke vectors")
-        smoke_test(executable, config["version"], contract)
+        smoke_test(executable, config["version"], contract, fixtures=root / "tests" / "fixtures")
     record(root, target, executable, target == native, toolchain)
     return executable
 

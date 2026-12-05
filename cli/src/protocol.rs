@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use std::io::Write;
 
 pub const PROTOCOL: u64 = 1;
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub use crate::VERSION;
 /// The pinned upstream engine version (see upstream.json).
 pub const UPSTREAM_VERSION: &str = "2.94.2";
 

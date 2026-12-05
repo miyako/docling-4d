@@ -447,6 +447,7 @@ fn sweep(directory: &Path, formats: &Formats, out: &mut Vec<PathBuf>) -> std::io
     Ok(())
 }
 
+#[derive(Debug)]
 pub struct Plan {
     pub args: Vec<OsString>,
     pub stdin: bool,
@@ -730,6 +731,115 @@ mod tests {
         assert_eq!(batch_out_path(Path::new("/in/sub/a.pdf"), Path::new("/in"), out, "md"), PathBuf::from("/out/sub/a.md"));
         assert_eq!(batch_out_path(Path::new("/in/a.docx"), Path::new("/in"), out, "chunks"), PathBuf::from("/out/a.chunks.json"));
         assert_eq!(batch_out_path(Path::new("/in/a.b.pdf"), Path::new("/in"), out, "dclx"), PathBuf::from("/out/a.b.dclx"));
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("docling-4d-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn strings(args: &[OsString]) -> Vec<String> {
+        args.iter().map(|a| a.to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn maps_every_option_to_the_pinned_flags() {
+        let dir = scratch("map");
+        let input = dir.join("in put \"q\".pdf");
+        std::fs::write(&input, b"%PDF-1.4").unwrap();
+        let output = dir.join("out.chunks.json");
+        let v = serde_json::json!({
+            "protocol": 1, "operation": "convert",
+            "input": {"kind": "file", "path": input.to_string_lossy()},
+            "output": {"format": "chunks", "path": output.to_string_lossy()},
+            "options": {"pages": "2-3", "ocr": false, "textLayerOnly": true, "tableFormer": false,
+                        "ocrLang": "ch", "images": "embedded", "chunker": "hybrid", "chunkMaxTokens": 64},
+            "control": {"timeoutMs": 5000}
+        });
+        let request = parse(&v.to_string()).unwrap();
+        let formats = Formats::from_listing("pdf\ndocx\n");
+        let plan = plan(&request, &formats, Path::new("/m/chunk/tokenizer.json")).unwrap();
+        assert!(!plan.stdin);
+        assert_eq!(strings(&plan.args), vec![
+            "--no-progress", "--no-url-fetch", "--to", "chunks", "--pages", "2-3", "--no-ocr",
+            "--text-layer-only", "--no-table-former", "--ocr-lang", "ch", "--images", "embedded",
+            "--chunk-tokenizer", "/m/chunk/tokenizer.json", "--chunker", "hybrid", "--chunk-max-tokens", "64",
+            "--output-file", &output.to_string_lossy(), &input.to_string_lossy(),
+        ]);
+        assert_eq!(request.timeout, Duration::from_millis(5000));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn stdin_plan_and_output_guards() {
+        let dir = scratch("stdin");
+        let output = dir.join("o.md");
+        let mut v = serde_json::json!({
+            "protocol": 1, "operation": "convert",
+            "input": {"kind": "stdin", "filename": "Report.DOCX"},
+            "output": {"format": "md", "path": output.to_string_lossy()},
+            "options": {"strict": true}
+        });
+        let formats = Formats::from_listing("pdf\ndocx\n");
+        let plan_args = strings(&plan(&parse(&v.to_string()).unwrap(), &formats, Path::new("t")).unwrap().args);
+        assert_eq!(plan_args, vec!["--no-progress", "--no-url-fetch", "--to", "md", "--images", "placeholder",
+            "--strict", "--from", "docx", "--output-file", &output.to_string_lossy(), "-"]);
+        std::fs::write(&output, b"x").unwrap();
+        assert_eq!(plan(&parse(&v.to_string()).unwrap(), &formats, Path::new("t")).unwrap_err().code, "invalid_path");
+        v["output"]["path"] = Value::from(dir.join("missing").join("o.md").to_string_lossy().into_owned());
+        assert_eq!(plan(&parse(&v.to_string()).unwrap(), &formats, Path::new("t")).unwrap_err().code, "invalid_path");
+        let input = dir.join("a.pdf");
+        std::fs::write(&input, b"%PDF").unwrap();
+        let same = serde_json::json!({"protocol": 1, "operation": "convert",
+            "input": {"kind": "file", "path": input.to_string_lossy()},
+            "output": {"format": "md", "path": input.to_string_lossy()}});
+        assert_eq!(plan(&parse(&same.to_string()).unwrap(), &formats, Path::new("t")).unwrap_err().code, "invalid_path");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn batch_plans_preflight_collisions_and_policy() {
+        let dir = scratch("batch");
+        let out = dir.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(dir.join("x")).unwrap();
+        std::fs::create_dir_all(dir.join("y")).unwrap();
+        for name in ["x/a.pdf", "y/a.docx", "x/b.docx"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let formats = Formats::from_listing("pdf\ndocx\nmp4\n");
+        let request = |paths: Vec<PathBuf>| {
+            let v = serde_json::json!({"protocol": 1, "operation": "batch",
+                "input": {"kind": "files", "paths": paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>()},
+                "output": {"format": "md", "directory": out.to_string_lossy()}});
+            parse(&v.to_string()).unwrap()
+        };
+        let collide = plan(&request(vec![dir.join("x/a.pdf"), dir.join("y/a.docx")]), &formats, Path::new("t"));
+        assert_eq!(collide.unwrap_err().code, "invalid_path");
+        let ok = plan(&request(vec![dir.join("x/a.pdf"), dir.join("x/b.docx")]), &formats, Path::new("t")).unwrap();
+        let args = strings(&ok.args);
+        assert!(args.windows(5).any(|w| w == ["--output", &out.to_string_lossy(), "--jobs", "1", "--abort-on-error"]));
+        assert_eq!(ok.batch[1].1, out.join("b.md"));
+        let folder = serde_json::json!({"protocol": 1, "operation": "batch",
+            "input": {"kind": "folder", "path": dir.to_string_lossy()},
+            "output": {"format": "json", "directory": out.to_string_lossy()}});
+        // The output folder lies inside the input folder.
+        assert_eq!(plan(&parse(&folder.to_string()).unwrap(), &formats, Path::new("t")).unwrap_err().code, "invalid_path");
+        let out2 = std::env::temp_dir().join(format!("docling-4d-test-{}-batch-out2", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out2);
+        std::fs::create_dir_all(&out2).unwrap();
+        let mut folder = folder.clone();
+        folder["output"]["directory"] = Value::from(out2.to_string_lossy().into_owned());
+        let p = plan(&parse(&folder.to_string()).unwrap(), &formats, Path::new("t")).unwrap();
+        assert_eq!(p.batch.len(), 3);
+        assert!(p.batch.iter().any(|(_, o)| *o == out2.join("y").join("a.json")));
+        assert!(strings(&p.args).windows(2).any(|w| w == ["--input", &dir.to_string_lossy()]));
+        std::fs::write(dir.join("y/clip.mp4"), b"x").unwrap();
+        assert_eq!(plan(&parse(&folder.to_string()).unwrap(), &formats, Path::new("t")).unwrap_err().code, "unsupported_input");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&out2);
     }
 
     #[test]

@@ -127,12 +127,20 @@ mod job {
     }
 }
 
-fn reader(mut stream: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+fn reader(mut stream: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<Vec<u8>> {
+    let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut buffer = Vec::new();
         let _ = stream.read_to_end(&mut buffer);
-        buffer
-    })
+        let _ = sender.send(buffer);
+    });
+    receiver
+}
+
+/// After the engine exited, collect what its pipes carried. A process it
+/// spawned could keep a pipe open; the wait is bounded instead of joining.
+fn drain(receiver: &std::sync::mpsc::Receiver<Vec<u8>>, deadline: Instant) -> Vec<u8> {
+    receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())).unwrap_or_default()
 }
 
 pub fn supervise(mut command: Command, stdin: Stdin, limits: &Supervision) -> Result<Outcome, Failure> {
@@ -171,8 +179,9 @@ pub fn supervise(mut command: Command, stdin: Stdin, limits: &Supervision) -> Re
         }
         std::thread::sleep(Duration::from_millis(50));
     };
-    let stdout = out.join().unwrap_or_default();
-    let stderr = err.join().unwrap_or_default();
+    let deadline = Instant::now() + Duration::from_secs(if stopped.is_some() { 2 } else { 30 });
+    let stdout = drain(&out, deadline);
+    let stderr = drain(&err, deadline);
     match stopped {
         Some("timeout") => Err(Failure::runtime("timeout", "the conversion exceeded its time limit")
             .with("timeoutMs", limits.timeout.as_millis() as u64)
@@ -180,5 +189,47 @@ pub fn supervise(mut command: Command, stdin: Stdin, limits: &Supervision) -> Re
         Some(_) => Err(Failure::runtime("cancelled", "the conversion was cancelled")
             .with("upstreamStderr", String::from_utf8_lossy(&stderr).into_owned())),
         None => Ok(Outcome { status, stdout, stderr }),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn sleeper() -> Command {
+        let mut command = Command::new("sh");
+        command.args(["-c", "echo warn >&2; sleep 5; echo late"]);
+        command
+    }
+
+    #[test]
+    fn timeout_kills_the_engine() {
+        let started = Instant::now();
+        let failure = supervise(sleeper(), Stdin::Null, &Supervision { timeout: Duration::from_millis(300), cancel: None })
+            .err()
+            .expect("timeout");
+        assert_eq!(failure.code, "timeout");
+        assert!(started.elapsed() < Duration::from_secs(4));
+    }
+
+    #[test]
+    fn cancel_marker_stops_the_engine() {
+        let marker = std::env::temp_dir().join(format!("docling-4d-cancel-{}", std::process::id()));
+        std::fs::write(&marker, b"").unwrap();
+        let failure = supervise(sleeper(), Stdin::Null, &Supervision { timeout: Duration::from_secs(30), cancel: Some(marker.clone()) })
+            .err()
+            .expect("cancelled");
+        assert_eq!(failure.code, "cancelled");
+        let _ = std::fs::remove_file(marker);
+    }
+
+    #[test]
+    fn captures_streams_and_status() {
+        let mut command = Command::new("sh");
+        command.args(["-c", "echo out; echo err >&2; exit 3"]);
+        let outcome = supervise(command, Stdin::Null, &Supervision { timeout: Duration::from_secs(10), cancel: None }).unwrap();
+        assert_eq!(outcome.status.code(), Some(3));
+        assert_eq!(outcome.stdout, b"out\n");
+        assert_eq!(outcome.stderr, b"err\n");
     }
 }

@@ -17,10 +17,14 @@ mod protocol;
 mod request;
 
 use layout::Layout;
-use protocol::{Failure, UPSTREAM_VERSION, VERSION};
+use protocol::{Failure, UPSTREAM_VERSION};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::Path;
+
+/// Component version: the adapter is versioned with the component (Bump
+/// version updates Cargo.toml and the contracts together).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const MAX_REQUEST_BYTES: u64 = 4 << 20;
 
