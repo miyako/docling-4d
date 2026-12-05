@@ -90,7 +90,7 @@ packaged:
 | Native adapter and engine build, macOS x64 | not_run | needs Intel macOS (CI native job) |
 | Intel ONNX Runtime (vendored 1.29.0) | not_run (inspection) | download and SHA-256 pins checked in this container; the macOS inspection (lipo/otool/nm/codesign) and real Intel conversions run in the CI macos-x64 job |
 | Native adapter and engine build, Windows x64 | not_run | needs a Windows x64 runner (CI native job) |
-| Model fetch through the pinned downloader | not_run | deb.debian.org was not reachable. The Liberation font digests are provisional (see [models.md](models.md)) until the CI assembly job confirms them |
+| Model fetch through the pinned downloader | failed, then fixed | CI macos-x64 run 47539330083: 59/71 files matched; the 12 provisional Liberation digests (from Ubuntu) differed from Debian's (same sizes). The manifest now pins the observed Debian digests; the next run re-verifies |
 | Universal lipo assembly and packaging gate | not_run | needs macOS and all three native artifacts |
 | 4D source host test | not_run | no tool4d |
 | 4D compilation (`x86_64_generic`, `arm64_macOS_lib`) | not_run | no tool4d |

@@ -33,11 +33,6 @@ FONT_LICENSES = {
     "liberation": "OFL-1.1",
     "dejavu": "LicenseRef-DejaVu-Fonts",
 }
-PROVISIONAL_NOTE = (
-    "fonts/liberation/* digests were first computed from Ubuntu's fonts-liberation 2.1.5-3 "
-    "package because deb.debian.org (the pinned downloader's source) was unreachable from the "
-    "authoring sandbox; the CI models job re-fetches from deb.debian.org and fails on any difference."
-)
 
 
 def sha256(path):
@@ -148,7 +143,6 @@ def describe(directory, root=ROOT):
         "snapshot": {key: pins["models"][key] for key in ("snapshot", "url", "sha256sums_sha256")},
         "downloader": {"script": pins["models"]["downloader"],
                        "arguments": pins["models"]["downloader_arguments"]},
-        "note": PROVISIONAL_NOTE,
         "totalSize": sum(entry["size"] for entry in entries),
         "files": entries,
     }

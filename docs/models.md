@@ -32,10 +32,11 @@ At runtime the checks happen at two levels:
 files. Nothing is ever downloaded at runtime.
 
 Liberation font provenance: the downloader takes the Liberation fonts from
-deb.debian.org. That host was unreachable in the authoring sandbox, so their
-digests were first computed from Ubuntu's `fonts-liberation 2.1.5-3` package
-(recorded in the manifest's `note`). The CI assembly job runs the real
-downloader and fails on any difference from the committed manifest.
+Debian's `fonts-liberation_2.1.5-3_all.deb` on deb.debian.org. Their digests
+were first computed from Ubuntu's package of the same version, because Debian
+was unreachable from the authoring sandbox. The real download on the CI
+Intel runner (run 47539330083, 2026-12-05) found the same sizes but different
+bytes, and the manifest now pins Debian's digests as observed there.
 
 ## CPU execution settings
 
@@ -134,18 +135,18 @@ Total: 71 files, 923,177,556 bytes.
 | `fonts/dejavu/DejaVuSerifCondensed.ttf` | 346,664 | `685dcdfb8daf32a453d3426a4eb8d881c72146ddd999229354fb757511357995` | LicenseRef-DejaVu-Fonts |
 | `fonts/dejavu/LICENSE` | 8,816 | `7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93` | LicenseRef-DejaVu-Fonts |
 | `fonts/liberation/LICENSE` | 5,756 | `f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9` | OFL-1.1 |
-| `fonts/liberation/LiberationMono-Bold.ttf` | 308,068 | `626655e94dd82f3f42549daf995c921b0915fa8ab1f4b839559e8892ea41d240` | OFL-1.1 |
-| `fonts/liberation/LiberationMono-BoldItalic.ttf` | 284,184 | `15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813` | OFL-1.1 |
-| `fonts/liberation/LiberationMono-Italic.ttf` | 281,608 | `a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215` | OFL-1.1 |
-| `fonts/liberation/LiberationMono-Regular.ttf` | 319,624 | `395fa5ab8d40c8eba390ced528744ea75a7f69aabf3e68b6f925ca0e39a27370` | OFL-1.1 |
-| `fonts/liberation/LiberationSans-Bold.ttf` | 414,568 | `3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582` | OFL-1.1 |
-| `fonts/liberation/LiberationSans-BoldItalic.ttf` | 409,108 | `c80fa7f2ffa0e01d4d8dcd6a6d1e43eda665222d1b4db597dde1174c456006cf` | OFL-1.1 |
-| `fonts/liberation/LiberationSans-Italic.ttf` | 415,920 | `830c5fa600505fb4c1a271b4271c53c44bae43f492b2a240d0e98a3a7a380121` | OFL-1.1 |
-| `fonts/liberation/LiberationSans-Regular.ttf` | 410,820 | `4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144` | OFL-1.1 |
-| `fonts/liberation/LiberationSerif-Bold.ttf` | 370,196 | `9e66c25e20868756bf12eb24a520a4552727c9cd108f577f7ae33e3c0110e39c` | OFL-1.1 |
-| `fonts/liberation/LiberationSerif-BoldItalic.ttf` | 376,892 | `379010e87421a883f7bbfa7936d23dfe0257a54ce850819b74556e9f2c615a8a` | OFL-1.1 |
-| `fonts/liberation/LiberationSerif-Italic.ttf` | 375,760 | `eaeaf7f2b12544ecde64290c1fa7ec403ff70fd58b313637b265400b20249242` | OFL-1.1 |
-| `fonts/liberation/LiberationSerif-Regular.ttf` | 393,692 | `705903ae1382f0150f115d6f10a30f5b2f3d6ade649c474afe6366c39174fb65` | OFL-1.1 |
+| `fonts/liberation/LiberationMono-Bold.ttf` | 308,068 | `ddce09ee3483b2d5faf61f0baba8592e76e0ac6dd4ab36683e5334c288bf5eef` | OFL-1.1 |
+| `fonts/liberation/LiberationMono-BoldItalic.ttf` | 284,184 | `2ec6f3e5bd9b24c7fb04c229a1ee64f600e4072c03a041c96c2d62974c2ede2c` | OFL-1.1 |
+| `fonts/liberation/LiberationMono-Italic.ttf` | 281,608 | `016743fc425a1b61eb349c72c02f3da6a1349d1da7a5d9aded27321397eed955` | OFL-1.1 |
+| `fonts/liberation/LiberationMono-Regular.ttf` | 319,624 | `5883330d94debd992952cd8f0571b225f478c2d797d3f36c7521b0a5c9bde0f2` | OFL-1.1 |
+| `fonts/liberation/LiberationSans-Bold.ttf` | 414,568 | `1b5f2da6f4cadce4c05b9ecebe3a6fcd374eb95ae443605e799f4c3287978939` | OFL-1.1 |
+| `fonts/liberation/LiberationSans-BoldItalic.ttf` | 409,108 | `352e9dc2be89f210dbd3c0fd5dfaf97135de70e0beb5f22378601861462493a7` | OFL-1.1 |
+| `fonts/liberation/LiberationSans-Italic.ttf` | 415,920 | `93ff5260834141b6f9d8f2b846d427f3a5dc492dbdce8ebdad406e38a38f34bb` | OFL-1.1 |
+| `fonts/liberation/LiberationSans-Regular.ttf` | 410,820 | `bade59d822652f76e6941aa87b40a87c13d1cc70db98ededb5011127efafd1d3` | OFL-1.1 |
+| `fonts/liberation/LiberationSerif-Bold.ttf` | 370,196 | `443a4dbd694b6e4689925947b456e0532e10b19c90fa32eb39ea6c2cd9db9ebd` | OFL-1.1 |
+| `fonts/liberation/LiberationSerif-BoldItalic.ttf` | 376,892 | `4b2635d2ec4d992373dcae577c742a98ecfd841ffc1b8a103b5f10db163dbc7a` | OFL-1.1 |
+| `fonts/liberation/LiberationSerif-Italic.ttf` | 375,760 | `de18fe26337e03241952dca46398d5b66f3c5738d080bfd284f66e67b926f597` | OFL-1.1 |
+| `fonts/liberation/LiberationSerif-Regular.ttf` | 393,692 | `9caef765d2e891c10dd73658894f01e660fe0c1c83e0bda7d6edf561d8f623d4` | OFL-1.1 |
 | `layout_heron.onnx` | 172,208,540 | `4f6125ab049d2844c85f13f3d9db527c6aeee88e5da2cf15e08379d456ad55d2` | Apache-2.0 |
 | `layout_heron_int8.onnx` | 68,695,321 | `387be1f67bd58ec7fc575c53966492890d91af0810866bb383af45a18cc66161` | Apache-2.0 |
 | `models.json` | 54,178 | `dd0cf4f18ef68c2f178c8a915b5f419bfcd6be99ac1b94058197fbef7463f571` | LicenseRef-Record |

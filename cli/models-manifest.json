@@ -17,7 +17,6 @@
       "--with-fonts"
     ]
   },
-  "note": "fonts/liberation/* digests were first computed from Ubuntu's fonts-liberation 2.1.5-3 package because deb.debian.org (the pinned downloader's source) was unreachable from the authoring sandbox; the CI models job re-fetches from deb.debian.org and fails on any difference.",
   "totalSize": 923177556,
   "files": [
     {
@@ -289,84 +288,84 @@
     {
       "path": "fonts/liberation/LiberationMono-Bold.ttf",
       "size": 308068,
-      "sha256": "626655e94dd82f3f42549daf995c921b0915fa8ab1f4b839559e8892ea41d240",
+      "sha256": "ddce09ee3483b2d5faf61f0baba8592e76e0ac6dd4ab36683e5334c288bf5eef",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationMono-BoldItalic.ttf",
       "size": 284184,
-      "sha256": "15eb161953e3ecc7fc05a3fec8a59e0f4e0a54a4e375736adf8e98d65981f813",
+      "sha256": "2ec6f3e5bd9b24c7fb04c229a1ee64f600e4072c03a041c96c2d62974c2ede2c",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationMono-Italic.ttf",
       "size": 281608,
-      "sha256": "a71b2c25c89da05cf0e7c4dbba8d473fdead0b181ae56165217747d2c1f39215",
+      "sha256": "016743fc425a1b61eb349c72c02f3da6a1349d1da7a5d9aded27321397eed955",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationMono-Regular.ttf",
       "size": 319624,
-      "sha256": "395fa5ab8d40c8eba390ced528744ea75a7f69aabf3e68b6f925ca0e39a27370",
+      "sha256": "5883330d94debd992952cd8f0571b225f478c2d797d3f36c7521b0a5c9bde0f2",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSans-Bold.ttf",
       "size": 414568,
-      "sha256": "3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582",
+      "sha256": "1b5f2da6f4cadce4c05b9ecebe3a6fcd374eb95ae443605e799f4c3287978939",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSans-BoldItalic.ttf",
       "size": 409108,
-      "sha256": "c80fa7f2ffa0e01d4d8dcd6a6d1e43eda665222d1b4db597dde1174c456006cf",
+      "sha256": "352e9dc2be89f210dbd3c0fd5dfaf97135de70e0beb5f22378601861462493a7",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSans-Italic.ttf",
       "size": 415920,
-      "sha256": "830c5fa600505fb4c1a271b4271c53c44bae43f492b2a240d0e98a3a7a380121",
+      "sha256": "93ff5260834141b6f9d8f2b846d427f3a5dc492dbdce8ebdad406e38a38f34bb",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSans-Regular.ttf",
       "size": 410820,
-      "sha256": "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144",
+      "sha256": "bade59d822652f76e6941aa87b40a87c13d1cc70db98ededb5011127efafd1d3",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSerif-Bold.ttf",
       "size": 370196,
-      "sha256": "9e66c25e20868756bf12eb24a520a4552727c9cd108f577f7ae33e3c0110e39c",
+      "sha256": "443a4dbd694b6e4689925947b456e0532e10b19c90fa32eb39ea6c2cd9db9ebd",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSerif-BoldItalic.ttf",
       "size": 376892,
-      "sha256": "379010e87421a883f7bbfa7936d23dfe0257a54ce850819b74556e9f2c615a8a",
+      "sha256": "4b2635d2ec4d992373dcae577c742a98ecfd841ffc1b8a103b5f10db163dbc7a",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSerif-Italic.ttf",
       "size": 375760,
-      "sha256": "eaeaf7f2b12544ecde64290c1fa7ec403ff70fd58b313637b265400b20249242",
+      "sha256": "de18fe26337e03241952dca46398d5b66f3c5738d080bfd284f66e67b926f597",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
     {
       "path": "fonts/liberation/LiberationSerif-Regular.ttf",
       "size": 393692,
-      "sha256": "705903ae1382f0150f115d6f10a30f5b2f3d6ade649c474afe6366c39174fb65",
+      "sha256": "9caef765d2e891c10dd73658894f01e660fe0c1c83e0bda7d6edf561d8f623d4",
       "license": "OFL-1.1",
       "source": "downloader --with-fonts (liberation)"
     },
