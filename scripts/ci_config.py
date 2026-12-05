@@ -117,6 +117,10 @@ def assemble(root=ROOT):
     windows.chmod(0o755)
     from generate_icons import generate as copy_icons
     copy_icons(root)  # logo.png/logo.svg from assets/ into the same Resources folder
+    if (root / "upstream.json").is_file():
+        # Feature resources: engine, Intel ONNX Runtime, models, notices.
+        import docling_assets
+        docling_assets.assemble(root, destination.parent)
     return destination
 
 

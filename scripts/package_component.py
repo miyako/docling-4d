@@ -29,13 +29,21 @@ def write_zip(stream, entries):
     directories = {parent.as_posix() + "/" for name, _, _ in entries
                    for parent in PurePosixPath(name).parents if parent.as_posix() != "."}
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for name, content, mode in sorted([*((name, b"", 0o755) for name in directories), *entries]):
+        for name, content, mode in sorted([*((name, b"", 0o755) for name in directories), *entries],
+                                          key=lambda entry: entry[0]):
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             directory = name.endswith("/")
             info.external_attr = ((stat.S_IFDIR if directory else stat.S_IFREG) | mode) << 16
             info.compress_type = zipfile.ZIP_STORED if directory else zipfile.ZIP_DEFLATED
-            archive.writestr(info, content, compresslevel=9)
+            if isinstance(content, Path):
+                # Large resources (models) stream from disk instead of memory.
+                info.compress_level = info._compresslevel = 9
+                with content.open("rb") as source, archive.open(
+                        info, "w", force_zip64=content.stat().st_size >= 1 << 31) as target:
+                    shutil.copyfileobj(source, target, 1 << 20)
+            else:
+                archive.writestr(info, content, compresslevel=9)
 
 
 def validate_resources(component, cli):
@@ -144,6 +152,9 @@ def package(root=ROOT, *, repository=None, tag=None, language=None):
     if component.is_symlink() or component.parent.is_symlink():
         raise ValueError("component directories must not be symlinks")
     validate_resources(component, config["cli"])
+    if (root / "upstream.json").is_file():
+        import docling_assets
+        docling_assets.validate(root, component)
     if config["language"] in RUNTIME_NOTICES:
         notice = component / "Resources/licenses" / RUNTIME_NOTICES[config["language"]]
         if not notice.is_file() or notice.is_symlink() or not notice.read_bytes().strip():
@@ -196,8 +207,9 @@ def package(root=ROOT, *, repository=None, tag=None, language=None):
             continue
         executable = name in (f"Resources/bin/macOS/{config['cli']}",
                               f"Resources/bin/Windows/{config['cli']}.exe")
-        library = name.startswith("Libraries/") and path.stat().st_mode & 0o111
-        entries.append((prefix + name, path.read_bytes(), 0o755 if executable or library else 0o644))
+        # Native libraries and bundled sibling executables keep their mode.
+        library = name.startswith(("Libraries/", "Resources/bin/")) and path.stat().st_mode & 0o111
+        entries.append((prefix + name, path, 0o755 if executable or library else 0o644))
     write_zip(destination, entries)
     return destination
 
