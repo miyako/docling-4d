@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "docling_rs": {
+    "repository": "https://github.com/docling-project/docling.rs",
+    "tag": "v2.94.2",
+    "commit": "cf57df5ad9855ccbdf16fb08dd0c59858282c712",
+    "version": "2.94.2",
+    "submodule": "upstream/docling.rs",
+    "cargo_package": "docling-cli",
+    "cargo_features": ["chunking"],
+    "intel_macos_extra_features": ["ort-load-dynamic"],
+    "executable": "docling-rs"
+  },
+  "models": {
+    "snapshot": "models-v1-4bf6ab59c6bf",
+    "url": "https://github.com/docling-project/docling.rs/releases/download/models-v1-4bf6ab59c6bf",
+    "sha256sums_sha256": "4bf6ab59c6bf29c4ec75e7b2c98069c2befdfec085a26fa2e3c7b5ea5e5003bd",
+    "downloader": "scripts/install/download_dependencies.sh",
+    "downloader_arguments": ["--with-fonts"]
+  },
+  "onnxruntime": {
+    "version": "1.31.0",
+    "repository": "https://github.com/microsoft/onnxruntime",
+    "tag": "v1.31.0",
+    "commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+    "intel_macos_library": "libonnxruntime.dylib",
+    "execution_provider": "cpu"
+  },
+  "macos_deployment_target": "13.4"
+}
