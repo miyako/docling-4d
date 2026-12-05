@@ -83,15 +83,16 @@ packaged:
 | Adapter process tests | passed | 4 passed (linux-x64) |
 | Real engine tests | passed | 11 passed (linux-x64 development engine); with the 4 process tests, 15 in 82 s |
 | Real engine tests on ONNX Runtime 1.29.0 | passed | same 11 tests with the PyPI 1.29.0 Linux library, the version of the vendored Intel runtime (Linux, not Intel macOS) |
-| ONNX Runtime telemetry disabled | passed | Linux, no CI variables. Positive control: runs before the fix had created `~/.cache/Microsoft/DeveloperTools/.onnxruntime/{deviceid,onnxruntime.db}`. After the fix, those files were removed and the full engine suite was rerun on 1.29.0 and on 1.31.0: no device ID or event store was recreated. Intel macOS: CI probe, not_run yet |
+| ONNX Runtime telemetry disabled | passed | Linux, no CI variables. Positive control: runs before the fix had created `~/.cache/Microsoft/DeveloperTools/.onnxruntime/{deviceid,onnxruntime.db}`. After the fix, those files were removed and the full engine suite was rerun on 1.29.0 and on 1.31.0: no device ID or event store was recreated. Intel macOS: passed in CI run 47543037161 (CI variables removed, no device ID written) |
 | CLI contract vectors, both stages | passed | `test_contract.py` against staged linux-x64 resources |
 | Rust notices (`licenses.py check`) | passed | 404 crates across the three release triples |
-| Native adapter and engine build, macOS arm64 | not_run | needs a macOS arm64 runner (CI native job) |
-| Native adapter and engine build, macOS x64 | not_run | needs Intel macOS (CI native job) |
-| Intel ONNX Runtime (vendored 1.29.0) | not_run (inspection) | download and SHA-256 pins checked in this container; the macOS inspection (lipo/otool/nm/codesign) and real Intel conversions run in the CI macos-x64 job |
-| Native adapter and engine build, Windows x64 | not_run | needs a Windows x64 runner (CI native job) |
-| Model fetch through the pinned downloader | failed, then fixed | CI macos-x64 run 47539330083: 59/71 files matched; the 12 provisional Liberation digests (from Ubuntu) differed from Debian's (same sizes). The manifest now pins the observed Debian digests; the next run re-verifies |
-| Universal lipo assembly and packaging gate | not_run | needs macOS and all three native artifacts |
+| Native adapter and engine build, macOS arm64 | passed | CI run 47543037161 (`bd70fcf`), native job on `macos-15` |
+| Native adapter and engine build, macOS x64 | passed | CI run 47543037161 (`bd70fcf`), native job on `macos-15-intel` |
+| Intel ONNX Runtime (vendored 1.29.0) | passed | CI run 47543037161: macOS inspection (lipo/otool/nm/`codesign --verify --strict`) passed, and the real engine test suite ran natively on Intel against it |
+| Native adapter and engine build, Windows x64 | passed | CI run 47543037161, native job on `windows-2022` (build and adapter tests; DLL review below is separate) |
+| Model fetch through the pinned downloader | passed | CI run 47543037161: all 71 files verified, on the Intel job and in assembly (run 47539330083 had first failed on the 12 Liberation fonts, which were then pinned to Debian's digests) |
+| Universal lipo assembly | passed | CI run 47543037161, assembly job on `macos-15` |
+| Component-stage contract vectors on assembled arm64 resources | failed, then fixed | run 47543037161: `test_contract.py` was given `Resources/bin` (the assemble output) and looked for `bin/bin`; fixed in `a1a42f0`, next run re-checks |
 | 4D source host test | not_run | no tool4d |
 | 4D compilation (`x86_64_generic`, `arm64_macOS_lib`) | not_run | no tool4d |
 | ZIP/package integrity | not_run | needs assembled resources |
