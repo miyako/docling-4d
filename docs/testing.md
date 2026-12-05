@@ -2,8 +2,9 @@
 
 `passed` means the check was executed successfully for the stated revision and
 platform. `not_run` means there is no execution evidence: it is neither passed
-nor waived. **No platform has completed acceptance yet. The component is not
-release ready.**
+nor waived. **macOS arm64 has passed local-scope hosted acceptance (source host,
+compile, package, compiled host). Intel and Windows 4D loading are not
+tested, and the component is not release ready.**
 
 ## Test suites
 
@@ -93,26 +94,24 @@ packaged:
 | Model fetch through the pinned downloader | passed | CI run 47543037161: all 71 files verified, on the Intel job and in assembly (run 47539330083 had first failed on the 12 Liberation fonts, which were then pinned to Debian's digests) |
 | Universal lipo assembly | passed | CI run 47543037161, assembly job on `macos-15` |
 | Component-stage contract vectors on assembled arm64 resources | passed | CI run 47546896042 (`e0acb75`); run 47543037161 had failed on a `Resources/bin/bin` path, fixed in `a1a42f0` |
-| 4D source host test | failed, then fixed | CI run 47546896042, tool4d on macOS arm64: Smoke finished with `success:true`, all 13 feature cases and every feature assertion (negative, async, terminate) passed. The runner then rejected `/fileArgument/stderr`, which the contract expected empty although the engine writes `start:`/`ok:` progress lines there. Fixed in `a968542`; the remaining execution assertions are re-checked in the next run |
-| 4D compilation (`x86_64_generic`, `arm64_macOS_lib`) | not_run | no tool4d |
-| ZIP/package integrity | not_run | needs assembled resources |
-| Compiled 4D host test (unpacked ZIP) | not_run | no tool4d |
+| 4D source host test | passed | CI run 47552055936 (`1ba23a0`), tool4d 20.7 build 101905 on macOS arm64: full Smoke contract (13 feature cases, negative, async, generic execution checks). Run 47546896042 had failed only on an empty-stderr expectation for the File-argument conversion, fixed in `a968542` |
+| 4D compilation (`x86_64_generic`, `arm64_macOS_lib`) | passed | CI run 47552055936 (`1ba23a0`), tool4d 20.7 build 101905 on macOS arm64: `accept_hosted.py` compile step |
+| ZIP/package integrity | passed | CI run 47552055936 (`1ba23a0`), tool4d 20.7 build 101905 on macOS arm64: `dist/docling-4d.zip`, 862,386,480 bytes, SHA-256 `887d1dee1594670e668dff762a5644a5eea5a3a1cb83dfeea53573cd5f203190` (retained as the run's `compiled-component` artifact with its `.acceptance.json`) |
+| Compiled 4D host test (unpacked ZIP) | passed | CI run 47552055936 (`1ba23a0`), tool4d 20.7 build 101905 on macOS arm64: unpacked ZIP, compiled mode true; hosted acceptance `finished:true`, `result:"partial"`, `release_ready:false` |
 | Native Intel macOS 4D loading | not_run | no Intel 4D runtime in CI |
 | Windows 4D loading | not_run | no Windows 4D runtime in CI |
 | Windows engine DLL/CRT dependency review | not_run | needs native Windows inspection (`dumpbin /dependents`) |
 | Dependency manager installation | not_run | nothing published |
 | Signing and notarization | not_run | optional, and not configured |
 
-The 4D code first ran in real 4D (interpreted, tool4d on macOS arm64) in CI
-run 47546896042. It has not yet been through the 4D compiler.
+The 4D code first ran in real 4D (interpreted) in CI run 47546896042, and was
+compiled and loaded from the unpacked ZIP in run 47552055936.
 
 ## Next evidence to collect
 
-1. Run CI on this branch. Its native jobs build and test all three adapter
-   and engine artifacts, plus the Intel runtime. Its assembly job fetches the
-   models, builds the universal binaries and runs every contract vector on
-   arm64.
-2. Set `FOURD_ENABLED=true` to run hosted tool4d source, compile, package and
-   compiled-host acceptance on macOS arm64.
-3. Then review the Windows engine's dependencies natively, and record Intel
-   and Windows 4D loading when those runtimes are available.
+1. Review the Windows engine's dependencies natively (`dumpbin /dependents`).
+2. Record Intel macOS and Windows 4D loading when those runtimes are available.
+3. Before a release: check the ONNX Runtime 1.31.0 third-party notices against
+   the shipped 1.29.0 list, look at the icon artwork, and run **Build** on main
+   (only with authorization). Dependency manager installation can be tested
+   only after a release is published.
