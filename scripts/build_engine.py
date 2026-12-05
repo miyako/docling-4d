@@ -3,7 +3,7 @@
 
     python3 scripts/build_engine.py --root . --target macos-arm64
     python3 scripts/build_engine.py --root . --target macos-x64 \
-        --onnxruntime build/onnxruntime/macos-x64/libonnxruntime.dylib
+        --onnxruntime build/macos-x64/onnxruntime/libonnxruntime.dylib
 
 The engine is built from the `upstream/docling.rs` submodule at the exact
 commit in upstream.json with its own Cargo.lock (`--locked`), the upstream

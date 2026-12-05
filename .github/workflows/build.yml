@@ -83,6 +83,10 @@ jobs:
         with:
           name: cli-windows-x64
           path: build/windows-x64
+      - name: Check out the pinned docling.rs source for notices and the model downloader
+        run: git submodule update --init --depth 1 upstream/docling.rs
+      - name: Fetch and verify the pinned model snapshot
+        run: python scripts/models.py fetch --dest build/models
       - name: Download SHA-256-verified tool4D
         run: python scripts/ci_config.py download-tool4d
       - name: Build and accept unsigned component without Apple secrets

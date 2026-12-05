@@ -42,6 +42,11 @@ jobs:
         env:
           TEST_CLI_LANGUAGE: none
         run: python -m unittest discover -s tests -v
+      - name: Check generated third-party Rust notices against the lockfiles
+        if: hashFiles('upstream.json') != ''
+        run: |
+          git submodule update --init --depth 1 upstream/docling.rs
+          python scripts/licenses.py check
       - name: Read configured native matrix
         id: configuration
         run: python scripts/ci_config.py matrix
@@ -80,6 +85,24 @@ jobs:
       - name: Native build and protocol smoke tests
         run: python scripts/build_cli.py --target "$CLI_TARGET" --language "$CLI_LANGUAGE"
         shell: bash
+      - name: Check out the pinned docling.rs engine source
+        if: hashFiles('upstream.json') != ''
+        run: git submodule update --init --depth 1 upstream/docling.rs
+        shell: bash
+      - name: Build CPU-only ONNX Runtime 1.31.0 from source (native Intel macOS)
+        if: hashFiles('upstream.json') != '' && matrix.target == 'macos-x64'
+        run: python scripts/build_onnxruntime.py --root .
+        shell: bash
+      - name: Build and check the docling-rs engine natively
+        if: hashFiles('upstream.json') != ''
+        run: |
+          if [ "$CLI_TARGET" = macos-x64 ]; then
+            python scripts/build_engine.py --root . --target "$CLI_TARGET" \
+              --onnxruntime build/macos-x64/onnxruntime/libonnxruntime.dylib
+          else
+            python scripts/build_engine.py --root . --target "$CLI_TARGET"
+          fi
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}
@@ -87,6 +110,7 @@ jobs:
             build/${{ matrix.target }}/*
             !build/${{ matrix.target }}/cargo/**
             !build/${{ matrix.target }}/cmake/**
+            !build/${{ matrix.target }}/engine-cargo/**
           if-no-files-found: error
           retention-days: 7
 
@@ -113,6 +137,12 @@ jobs:
         with:
           name: cli-windows-x64
           path: build/windows-x64
+      - name: Check out the pinned docling.rs source for notices and the model downloader
+        if: hashFiles('upstream.json') != ''
+        run: git submodule update --init --depth 1 upstream/docling.rs
+      - name: Fetch and verify the pinned model snapshot
+        if: hashFiles('upstream.json') != ''
+        run: python scripts/models.py fetch --dest build/models
       - name: Assemble universal macOS and x64 Windows resources
         id: assemble
         run: python scripts/ci_config.py assemble

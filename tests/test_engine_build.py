@@ -116,7 +116,7 @@ class OnnxRuntimePolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             shutil.copy2(ROOT / "upstream.json", root / "upstream.json")
-            output = root / "build/onnxruntime/macos-x64"
+            output = root / "build/macos-x64/onnxruntime"
             output.mkdir(parents=True)
             library = output / "libonnxruntime.dylib"
             library.write_bytes(b"dylib")

@@ -13,7 +13,7 @@ commit pinned in upstream.json; CPU execution provider only (no CoreML,
 XNNPACK, DNNL, OpenVINO...); no telemetry; deployment target from
 upstream.json; native Intel macOS host only (Rosetta is refused).
 
-Output in build/onnxruntime/macos-x64/:
+Output in build/macos-x64/onnxruntime/ (inside the native macos-x64 CI artifact):
   libonnxruntime.dylib       the library (install name @loader_path/...)
   LICENSE, ThirdPartyNotices.txt
   onnxruntime-manifest.json  tag, commit, build command, environment,
@@ -122,6 +122,10 @@ def inspect(library):
     return {"architectures": archs, "dependencies": dependencies, "minos": minos[1] if minos else None}
 
 
+def output_dir(root):
+    return Path(root) / "build" / TARGET / "onnxruntime"
+
+
 def build(root, source=None, jobs=None):
     root = Path(root).resolve()
     upstream = json.loads((root / "upstream.json").read_text(encoding="utf-8"))
@@ -142,7 +146,7 @@ def build(root, source=None, jobs=None):
     built = source / "build" / "MacOS" / "Release" / f"libonnxruntime.{pin['version']}.dylib"
     if not built.is_file():
         raise ValueError(f"build did not produce {built}")
-    output = root / "build" / "onnxruntime" / TARGET
+    output = output_dir(root)
     shutil.rmtree(output, ignore_errors=True)
     output.mkdir(parents=True)
     library = output / pin["intel_macos_library"]
@@ -188,7 +192,7 @@ def verify(root, library=None):
     """Assembly-side check of the bundled Intel runtime against its manifest and pins."""
     root = Path(root).resolve()
     pin = json.loads((root / "upstream.json").read_text(encoding="utf-8"))["onnxruntime"]
-    output = root / "build" / "onnxruntime" / TARGET
+    output = output_dir(root)
     library = Path(library) if library else output / pin["intel_macos_library"]
     manifest_path = output / "onnxruntime-manifest.json"
     if not library.is_file() or not manifest_path.is_file():

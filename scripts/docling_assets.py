@@ -13,7 +13,7 @@ Assembled layout (component/<name>/Resources/):
 
 Inputs (all produced from the same revision and checked here):
   build/<target>/engine/            build_engine.py output + engine-manifest.json
-  build/onnxruntime/macos-x64/      build_onnxruntime.py output + manifest
+  build/macos-x64/onnxruntime/      build_onnxruntime.py output + manifest
   build/models/                     models.py fetch output
 """
 import json
@@ -57,7 +57,7 @@ def assemble(root, resources):
     mac_engine.chmod(0o755)
     shutil.copyfile(windows, resources / "bin/Windows" / (ENGINE + ".exe"))
     (resources / "bin/Windows" / (ENGINE + ".exe")).chmod(0o755)
-    runtime_dir = root / "build/onnxruntime/macos-x64"
+    runtime_dir = root / "build/macos-x64/onnxruntime"
     shutil.copyfile(runtime_dir / RUNTIME, resources / "bin/macOS" / RUNTIME)
     (resources / "bin/macOS" / RUNTIME).chmod(0o755)
 
