@@ -42,6 +42,7 @@ downloader and fails on any difference from the committed manifest.
 | Setting | Value |
 |---|---|
 | Execution provider | `DOCLING_RS_EP=cpu` (no CoreML, CUDA, DirectML or XNNPACK) |
+| ONNX Runtime telemetry | `ORT_DISABLE_TELEMETRY=1`, always set by the adapter. Official 1.29.0/1.31.0 builds and the vendored Intel build all contain the posix usage-telemetry client (OneCollector uploads; device ID under `~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime` or `~/.cache/Microsoft/DeveloperTools/.onnxruntime`) |
 | Model verification | `DOCLING_RS_MODELS_VERIFY=require` |
 | Fonts | `DOCLING_RS_SYSTEM_FONTS=0`, `DOCLING_RS_FONT_DIRS=Resources/models/fonts` |
 | Chunk tokenizer | `DOCLING_CHUNK_TOKENIZER=Resources/models/chunk/tokenizer.json` (also passed as `--chunk-tokenizer`) |

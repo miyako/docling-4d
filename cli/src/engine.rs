@@ -45,6 +45,12 @@ pub fn command(layout: &Layout, args: &[OsString], cwd: &Path, with_models: bool
         }
     }
     command.env("DOCLING_RS_EP", "cpu");
+    // ONNX Runtime >= 1.29 on macOS/Linux ships an active usage-telemetry
+    // client (core/platform/posix/telemetry.cc: OneCollector uploads of model
+    // names/hashes and hardware facts, plus a persisted device id). It is off
+    // only under CI variables or with ORT_DISABLE_TELEMETRY; the component is
+    // offline, so it is always disabled here (inherited ORT_* were removed).
+    command.env("ORT_DISABLE_TELEMETRY", "1");
     command.env("DOCLING_RS_MODELS_VERIFY", "require");
     command.env("DOCLING_RS_SYSTEM_FONTS", "0");
     if with_models {
@@ -221,6 +227,26 @@ mod tests {
             .expect("cancelled");
         assert_eq!(failure.code, "cancelled");
         let _ = std::fs::remove_file(marker);
+    }
+
+    #[test]
+    fn engine_environment_is_controlled_and_telemetry_free() {
+        let layout = crate::layout::Layout {
+            engine: PathBuf::from("/nonexistent/docling-rs"),
+            models: PathBuf::from("/m"),
+            runtime: None,
+        };
+        std::env::set_var("ORT_DISABLE_TELEMETRY_SPOOF", "x");
+        let command = command(&layout, &[], Path::new("/"), true).unwrap();
+        let envs: std::collections::HashMap<_, _> = command
+            .get_envs()
+            .map(|(k, v)| (k.to_string_lossy().into_owned(), v.map(|v| v.to_string_lossy().into_owned())))
+            .collect();
+        std::env::remove_var("ORT_DISABLE_TELEMETRY_SPOOF");
+        assert_eq!(envs["ORT_DISABLE_TELEMETRY"].as_deref(), Some("1"));
+        assert_eq!(envs["DOCLING_RS_EP"].as_deref(), Some("cpu"));
+        assert_eq!(envs["DOCLING_RS_MODELS_VERIFY"].as_deref(), Some("require"));
+        assert_eq!(envs["ORT_DISABLE_TELEMETRY_SPOOF"], None, "inherited ORT_* variables are removed");
     }
 
     #[test]

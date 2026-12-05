@@ -43,6 +43,8 @@ The adapter controls the engine's environment:
 * It removes every inherited `DOCLING_*`, `ORT_*` and `RUST_LOG` variable.
 * It then sets:
   * `DOCLING_RS_EP=cpu`
+  * `ORT_DISABLE_TELEMETRY=1`: ONNX Runtime ≥ 1.29 has active usage telemetry
+    on macOS and Linux, which would upload to Microsoft's OneCollector and persist a device ID
   * `DOCLING_RS_MODELS_VERIFY=require`
   * `DOCLING_RS_SYSTEM_FONTS=0`
   * `DOCLING_RS_MODELS_DIR`

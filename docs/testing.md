@@ -83,6 +83,7 @@ packaged:
 | Adapter process tests | passed | 4 passed (linux-x64) |
 | Real engine tests | passed | 11 passed (linux-x64 development engine); with the 4 process tests, 15 in 82 s |
 | Real engine tests on ONNX Runtime 1.29.0 | passed | same 11 tests with the PyPI 1.29.0 Linux library, the version of the vendored Intel runtime (Linux, not Intel macOS) |
+| ONNX Runtime telemetry disabled | passed | Linux, no CI variables. Positive control: runs before the fix had created `~/.cache/Microsoft/DeveloperTools/.onnxruntime/{deviceid,onnxruntime.db}`. After the fix, those files were removed and the full engine suite was rerun on 1.29.0 and on 1.31.0: no device ID or event store was recreated. Intel macOS: CI probe, not_run yet |
 | CLI contract vectors, both stages | passed | `test_contract.py` against staged linux-x64 resources |
 | Rust notices (`licenses.py check`) | passed | 404 crates across the three release triples |
 | Native adapter and engine build, macOS arm64 | not_run | needs a macOS arm64 runner (CI native job) |

@@ -44,9 +44,36 @@ CPU_X86_64 = 0x01000007
 NOTICES = ("LICENSE", "ThirdPartyNotices.txt", "BUILD_INFO.json")
 # System libraries a CPU-only ONNX Runtime may link; anything else is a
 # dependency this component would have to bundle and license.
+# The vendored build was configured without --no_telemetry, so ONNX Runtime's
+# posix usage telemetry (1DS client; OneCollector uploads, persisted device id)
+# is compiled in and links CFNetwork/Network/SystemConfiguration/IOKit. Those
+# are OS frameworks (nothing to bundle). The telemetry itself is switched off
+# by the adapter, which always sets ORT_DISABLE_TELEMETRY=1 for the engine;
+# telemetry() requires that switch to exist in the binary, and the Intel CI
+# job checks at runtime, with the CI variables removed, that no device id is
+# written.
 ALLOWED_DYLIBS = re.compile(r"^(/usr/lib/libc\+\+\.1\.dylib|/usr/lib/libSystem\.B\.dylib|"
                             r"/usr/lib/libobjc\.A\.dylib|/usr/lib/libiconv\.2\.dylib|"
-                            r"/System/Library/Frameworks/(Foundation|CoreFoundation)\.framework/.*)$")
+                            r"/System/Library/Frameworks/(Foundation|CoreFoundation|CFNetwork|Network|"
+                            r"SystemConfiguration|IOKit)\.framework/.*)$")
+# URLs that legitimately appear in a Developer ID-signed Mach-O (certificate chain).
+SIGNING_URL = re.compile(rb"^https?://(crl|ocsp|www)\.apple\.com/")
+
+
+KILL_SWITCH = b"ORT_DISABLE_TELEMETRY"
+
+
+def telemetry(data):
+    """Facts about the compiled-in usage telemetry; the kill switch must be present."""
+    compiled = b"Microsoft12Applications6Events15TelemetrySystem" in data
+    urls = sorted({match.group(0).decode("ascii", "replace")
+                   for match in re.finditer(rb"https?://[A-Za-z0-9.-]+[A-Za-z0-9/._-]*", data)
+                   if not SIGNING_URL.match(match.group(0))})
+    collectors = [url for url in urls if re.search(r"events\.data\.microsoft|collector", url, re.I)]
+    if (compiled or collectors) and KILL_SWITCH not in data:
+        raise ValueError("vendored ONNX Runtime has telemetry without the ORT_DISABLE_TELEMETRY switch")
+    return {"client_compiled": compiled, "collector_urls": collectors,
+            "disabled_by": "ORT_DISABLE_TELEMETRY=1 (set by the docling adapter)" if compiled or collectors else None}
 
 
 def sha256_bytes(data):
@@ -150,6 +177,7 @@ def fetch(root, fetcher=download):
     inspection = {"status": "not_run", "reason": "macOS tools (lipo/otool/nm/codesign) unavailable"}
     if platform.system() == "Darwin":
         inspection = dict(inspect(target), status="passed")
+    telemetry_facts = telemetry(library)
     build_info = json.loads(files["BUILD_INFO.json"])
     manifest = {
         "schema": 1,
@@ -165,6 +193,7 @@ def fetch(root, fetcher=download):
         "execution_provider": "cpu",
         "sha256": sha256(target),
         "inspection": inspection,
+        "telemetry": telemetry_facts,
         "license": "MIT",
         "notices": list(NOTICES),
         "commit": commit(root),

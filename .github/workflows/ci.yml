@@ -112,7 +112,17 @@ jobs:
           DOCLING_4D_REQUIRE_ENGINE: '1'
         run: |
           python scripts/models.py fetch --dest build/models
-          python -m unittest tests.test_cli.EngineTests -v
+          # ONNX Runtime's usage telemetry stays off under CI variables, which
+          # would hide a missing kill switch: remove them so only the adapter's
+          # ORT_DISABLE_TELEMETRY=1 keeps it off, then require no device id.
+          store="$HOME/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime"
+          rm -rf "$store" "$HOME/.cache/Microsoft/DeveloperTools/.onnxruntime"
+          env -u CI -u GITHUB_ACTIONS -u TF_BUILD python -m unittest tests.test_cli.EngineTests -v
+          if [ -e "$store" ] || [ -e "$HOME/.cache/Microsoft/DeveloperTools/.onnxruntime" ]; then
+            echo "ONNX Runtime telemetry wrote a device id despite ORT_DISABLE_TELEMETRY" >&2
+            ls -la "$store" "$HOME/.cache/Microsoft/DeveloperTools/.onnxruntime" >&2 || true
+            exit 1
+          fi
         shell: bash
       - uses: actions/upload-artifact@v4
         with:

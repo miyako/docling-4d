@@ -93,6 +93,9 @@ the API does not accept URLs. The adapter also clears inherited
 `DOCLING_*`/`ORT_*` variables and sets its own:
 
 * CPU execution provider;
+* ONNX Runtime usage telemetry off (`ORT_DISABLE_TELEMETRY=1`). Without it,
+  ONNX Runtime ≥ 1.29 uploads model names, hashes and hardware facts to
+  Microsoft and stores a device ID in the user's home folder;
 * required model verification;
 * bundled models, tokenizer and fonts only.
 

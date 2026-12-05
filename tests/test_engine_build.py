@@ -150,9 +150,23 @@ class OnnxRuntimeIntelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "LICENSE"):
                 onnxruntime_intel.fetch(root, lambda url: tampered[url.rsplit("/", 1)[1]])
 
+    def test_telemetry_requires_the_kill_switch(self):
+        client = b"N9Microsoft12Applications6Events15TelemetrySystemE\0https://mobile.events.data.microsoft.com/OneCollector/1.0\0"
+        with self.assertRaisesRegex(ValueError, "ORT_DISABLE_TELEMETRY"):
+            onnxruntime_intel.telemetry(client)
+        facts = onnxruntime_intel.telemetry(client + b"ORT_DISABLE_TELEMETRY\0http://ocsp.apple.com/ocsp03\0")
+        self.assertTrue(facts["client_compiled"])
+        self.assertEqual(facts["collector_urls"], ["https://mobile.events.data.microsoft.com/OneCollector/1.0"])
+        self.assertIn("ORT_DISABLE_TELEMETRY=1", facts["disabled_by"])
+        self.assertEqual(onnxruntime_intel.telemetry(b"plain"),
+                         {"client_compiled": False, "collector_urls": [], "disabled_by": None})
+
     def test_dependency_allowlist(self):
         for allowed in ("/usr/lib/libc++.1.dylib", "/usr/lib/libSystem.B.dylib",
                         "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"):
+            self.assertTrue(onnxruntime_intel.ALLOWED_DYLIBS.match(allowed), allowed)
+        for allowed in ("/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+                        "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"):
             self.assertTrue(onnxruntime_intel.ALLOWED_DYLIBS.match(allowed), allowed)
         for foreign in ("/opt/homebrew/lib/libprotobuf.dylib", "@rpath/libdnnl.dylib",
                         "/System/Library/Frameworks/CoreML.framework/Versions/A/CoreML"):
