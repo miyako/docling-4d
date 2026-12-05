@@ -479,7 +479,7 @@
       },
       {
         "path": "/fileArgument/stderr",
-        "equals": ""
+        "matches": "(?s).*ok: [^\\n]*notes\\.md -> [^\\n]*argument output\\.md[^\\n]*\\n.*"
       },
       {
         "path": "/folderRoundTrip",

@@ -129,6 +129,29 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
         raise
 
 
+def _shorten(value, limit=400):
+    if isinstance(value, str):
+        return value if len(value) <= limit else value[:limit] + f"... ({len(value)} characters)"
+    if isinstance(value, list):
+        return [_shorten(item, limit) for item in value]
+    if isinstance(value, dict):
+        return {key: _shorten(item, limit) for key, item in value.items()}
+    return value
+
+
+def print_host_status(root):
+    """Diagnostic only: echo the last host report (long Text shortened) into the log,
+    so a contract mismatch is readable without downloading the diagnostics artifact."""
+    path = Path(root) / "build" / "host-status.json"
+    try:
+        if path.is_file() and not path.is_symlink():
+            status = json.loads(path.read_text(encoding="utf-8"))
+            print("--- build/host-status.json (diagnostic, long Text shortened) ---", file=sys.stderr)
+            print(json.dumps(_shorten(status), indent=1, ensure_ascii=False), file=sys.stderr)
+    except (OSError, ValueError) as error:
+        print(f"host-status.json unreadable: {error}", file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -141,6 +164,7 @@ def main():
     try:
         report = accept(args.root, args.repository, args.tool4d, args.tag, args.require_apple_signing)
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        print_host_status(args.root)
         parser.exit(2, f"hosted acceptance failed (see build/hosted-acceptance.json): {error}\n")
     print(json.dumps({"artifact": report["artifact"], "finished": report["finished"],
                       "release_ready": report["release_ready"]}, indent=2))
