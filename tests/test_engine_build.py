@@ -138,5 +138,49 @@ class OnnxRuntimePolicyTests(unittest.TestCase):
                 build_onnxruntime.verify(root)
 
 
+class OnnxRuntimeSourceArchiveTests(unittest.TestCase):
+    """The pinned commit is fetched as a GitHub archive whose embedded id is checked."""
+
+    def archive(self, commit, version="1.31.0"):
+        import io
+        import tarfile
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.PAX_FORMAT,
+                          pax_headers={"comment": commit}) as tar:
+            prefix = f"onnxruntime-{UPSTREAM['onnxruntime']['commit']}/"
+            for name, data in ((prefix + "VERSION_NUMBER", version.encode() + b"\n"),
+                               (prefix + "tools/ci_build/build_args.py", b"'--no_telemetry'\n")):
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                tar.addfile(info, io.BytesIO(data))
+        buffer.seek(0)
+        return buffer
+
+    def test_matching_archive_is_extracted_and_recorded(self):
+        pin = UPSTREAM["onnxruntime"]
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "src"
+            with patch("urllib.request.urlopen", return_value=self.archive(pin["commit"])) as opened:
+                record = build_onnxruntime.checkout(source, pin)
+            self.assertEqual(opened.call_args[0][0], f"{pin['repository']}/archive/{pin['commit']}.tar.gz")
+            self.assertEqual(record["commit"], pin["commit"])
+            self.assertEqual(record["kind"], "archive")
+            self.assertEqual((source / "VERSION_NUMBER").read_text().strip(), "1.31.0")
+            self.assertTrue((source / "tools/ci_build/build_args.py").is_file())
+            # A second run reuses the verified tree without downloading.
+            with patch("urllib.request.urlopen", side_effect=AssertionError("no download")):
+                self.assertEqual(build_onnxruntime.checkout(source, pin)["commit"], pin["commit"])
+
+    def test_wrong_embedded_commit_or_version_is_refused(self):
+        pin = UPSTREAM["onnxruntime"]
+        with tempfile.TemporaryDirectory() as temp:
+            with patch("urllib.request.urlopen", return_value=self.archive("f" * 40)):
+                with self.assertRaisesRegex(ValueError, "archive commit"):
+                    build_onnxruntime.checkout(Path(temp) / "a", pin)
+            with patch("urllib.request.urlopen", return_value=self.archive(pin["commit"], "1.30.0")):
+                with self.assertRaisesRegex(ValueError, "VERSION_NUMBER"):
+                    build_onnxruntime.checkout(Path(temp) / "b", pin)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,8 +8,9 @@ Silicon and Windows, but neither pyke (ort-sys) nor Microsoft publishes an
 osx-x86_64 1.31.0 runtime. The Intel engine is therefore an
 `ort-load-dynamic` build that dlopens this library through ORT_DYLIB_PATH.
 
-Rules (spec §5.1): official microsoft/onnxruntime source at the tag *and*
-commit pinned in upstream.json; CPU execution provider only (no CoreML,
+Rules (spec §5.1): official microsoft/onnxruntime source of the commit pinned
+in upstream.json (GitHub archive whose embedded commit id is verified, or an
+existing clean checkout passed with --source); CPU execution provider only (no CoreML,
 XNNPACK, DNNL, OpenVINO...); no telemetry; deployment target from
 upstream.json; native Intel macOS host only (Rosetta is refused).
 
@@ -88,18 +89,68 @@ def build_command(source, deployment_target, jobs, telemetry_flag):
     return command
 
 
+MARKER = ".docling-4d-source.json"
+
+
+def fetch_archive(source, pin):
+    """Download GitHub's source archive of the pinned commit and verify its commit id.
+
+    An anonymous `git clone` of microsoft/onnxruntime failed on the hosted Intel
+    runner (it prompted for credentials), so the official archive of the exact
+    commit is used instead. GitHub writes the commit id into the archive's pax
+    global header; it must equal the pin. The build needs no submodule
+    (dependencies come from cmake/deps.txt with pinned hashes; build.sh runs with
+    --skip_submodule_sync)."""
+    import tarfile
+    import urllib.request
+    url = f"{pin['repository']}/archive/{pin['commit']}.tar.gz"
+    archive = source.parent / f"onnxruntime-{pin['commit']}.tar.gz"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    print("+ download", url, flush=True)
+    with urllib.request.urlopen(url, timeout=600) as response, archive.open("wb") as stream:
+        shutil.copyfileobj(response, stream, 1 << 20)
+    prefix = f"onnxruntime-{pin['commit']}/"
+    with tarfile.open(archive, "r:gz") as tar:
+        embedded = tar.pax_headers.get("comment")
+        if embedded != pin["commit"]:
+            raise ValueError(f"ONNX Runtime archive commit is {embedded}, expected {pin['commit']}")
+        members = []
+        for member in tar.getmembers():
+            if not member.name.startswith(prefix) or member.name == prefix.rstrip("/"):
+                continue
+            member.name = member.name[len(prefix):]
+            members.append(member)
+        shutil.rmtree(source, ignore_errors=True)
+        source.mkdir(parents=True)
+        tar.extractall(source, members=members, filter="data")
+    record = {"repository": pin["repository"], "tag": pin["tag"], "commit": embedded,
+              "url": url, "archive_sha256": sha256(archive)}
+    (source / MARKER).write_text(json.dumps(record, indent=2) + "\n")
+    archive.unlink()
+    return record
+
+
+def source_record(source):
+    """{commit, ...} of a prepared source tree: a git checkout or a verified archive."""
+    if (source / ".git").exists():
+        if output_of(["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"]):
+            raise ValueError("ONNX Runtime source has local modifications")
+        return {"commit": output_of(["git", "-C", str(source), "rev-parse", "HEAD"]), "kind": "git"}
+    if (source / MARKER).is_file():
+        return dict(json.loads((source / MARKER).read_text()), kind="archive")
+    return None
+
+
 def checkout(source, pin):
-    if not (source / ".git").exists():
-        run(["git", "clone", "--depth", "1", "--branch", pin["tag"], "--recurse-submodules",
-             "--shallow-submodules", pin["repository"] + ".git", str(source)])
-    head = output_of(["git", "-C", str(source), "rev-parse", "HEAD"])
-    if head != pin["commit"]:
-        raise ValueError(f"ONNX Runtime source is at {head}, expected {pin['commit']} ({pin['tag']})")
-    if output_of(["git", "-C", str(source), "status", "--porcelain", "--untracked-files=no"]):
-        raise ValueError("ONNX Runtime source has local modifications")
+    record = source_record(source)
+    if record is None or (record["kind"] == "archive" and record["commit"] != pin["commit"]):
+        record = dict(fetch_archive(source, pin), kind="archive")
+    if record["commit"] != pin["commit"]:
+        raise ValueError(f"ONNX Runtime source is at {record['commit']}, expected {pin['commit']} ({pin['tag']})")
     version = (source / "VERSION_NUMBER").read_text().strip()
     if version != pin["version"]:
         raise ValueError(f"ONNX Runtime VERSION_NUMBER is {version}, expected {pin['version']}")
+    return record
 
 
 def inspect(library):
@@ -135,7 +186,7 @@ def build(root, source=None, jobs=None):
     deployment_target = upstream["macos_deployment_target"]
     require_native_intel_mac()
     source = Path(source).resolve() if source else root / "build" / "onnxruntime-src"
-    checkout(source, pin)
+    record = checkout(source, pin)
     telemetry_flag = '"--no_telemetry"' in (source / "tools/ci_build/build_args.py").read_text()
     jobs = jobs or os.cpu_count() or 2
     command = build_command(source, deployment_target, jobs, telemetry_flag)
@@ -166,7 +217,8 @@ def build(root, source=None, jobs=None):
         "version": pin["version"],
         "repository": pin["repository"],
         "tag": pin["tag"],
-        "source_commit": output_of(["git", "-C", str(source), "rev-parse", "HEAD"]),
+        "source_commit": record["commit"],
+        "source": {key: value for key, value in record.items() if key != "commit"},
         "execution_provider": "cpu",
         "build_command": [str(part).replace(str(source), "<source>") for part in command],
         "macos_deployment_target": deployment_target,

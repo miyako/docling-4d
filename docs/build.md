@@ -39,9 +39,11 @@ python3 scripts/build_onnxruntime.py --root .
 
 The script does the following:
 
-1. Clones `microsoft/onnxruntime` tag `v1.31.0`.
-2. Verifies the commit `402979ac1bef89dcd55add41eaa7277c407599eb` and
-   `VERSION_NUMBER`.
+1. Downloads GitHub's source archive of commit
+   `402979ac1bef89dcd55add41eaa7277c407599eb` (tag `v1.31.0`). It verifies the
+   commit id that GitHub embeds in the archive, then `VERSION_NUMBER`. An
+   anonymous `git clone` prompted for credentials on the hosted Intel runner.
+   A clean git checkout at that commit can be passed with `--source` instead.
 3. Runs `build.sh` with the following flags:
    * `--config Release --build_shared_lib --parallel --skip_tests`
    * `--osx_arch x86_64 --apple_deploy_target 13.4`

@@ -747,7 +747,8 @@ mod tests {
     #[test]
     fn maps_every_option_to_the_pinned_flags() {
         let dir = scratch("map");
-        let input = dir.join("in put \"q\".pdf");
+        // Double quotes are invalid in Windows file names.
+        let input = dir.join(if cfg!(windows) { "in put 'q' 日本.pdf" } else { "in put \"q\" 日本.pdf" });
         std::fs::write(&input, b"%PDF-1.4").unwrap();
         let output = dir.join("out.chunks.json");
         let v = serde_json::json!({
