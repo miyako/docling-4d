@@ -77,7 +77,7 @@ packaged:
 
 | Check | Status | Evidence / reason |
 |---|---|---|
-| Python static and policy tests | passed | 267 tests, 79 skipped (template-only fixtures and toolchain-gated suites) |
+| Python static and policy tests | passed | 267 tests on Python 3.12 and 3.13, 79 skipped (template-only fixtures and toolchain-gated suites) |
 | Workflow contract | passed | `scripts/workflow_contract.py` → `status: passed` |
 | Adapter Rust unit tests | passed | 14 passed (linux-x64) |
 | Adapter process tests | passed | 4 passed (linux-x64) |

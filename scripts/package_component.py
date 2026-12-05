@@ -38,7 +38,12 @@ def write_zip(stream, entries):
             info.compress_type = zipfile.ZIP_STORED if directory else zipfile.ZIP_DEFLATED
             if isinstance(content, Path):
                 # Large resources (models) stream from disk instead of memory.
-                info.compress_level = info._compresslevel = 9
+                # Python 3.13 names the slot compress_level; 3.12 has only _compresslevel.
+                for attribute in ("compress_level", "_compresslevel"):
+                    try:
+                        setattr(info, attribute, 9)
+                    except AttributeError:
+                        pass
                 with content.open("rb") as source, archive.open(
                         info, "w", force_zip64=content.stat().st_size >= 1 << 31) as target:
                     shutil.copyfileobj(source, target, 1 << 20)
