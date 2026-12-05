@@ -53,20 +53,27 @@ downloader and fails on any difference from the committed manifest.
 |---|---|---|
 | macOS arm64 | ORT 1.31.0 statically linked by the `ort` crate. The prebuilt is downloaded at **build time**, pinned by the upstream `Cargo.lock` | default (`ort` download-binaries) |
 | Windows x64 | same as arm64, with a static CRT | default |
-| macOS x86_64 | no upstream prebuilt exists, so ORT **1.31.0 is built from source**, CPU only, by `scripts/build_onnxruntime.py` on native Intel macOS (tag `v1.31.0`, commit `402979ac1bef89dcd55add41eaa7277c407599eb`). It ships as `Resources/bin/macOS/libonnxruntime.dylib` and is loaded through `ORT_DYLIB_PATH` | `ort-load-dynamic` |
+| macOS x86_64 | no prebuilt exists, and the 1.31.0 source is gone (Microsoft removed `github.com/microsoft/onnxruntime` around 2026-11-17). The component uses the maintainer's vendored, signed and notarized universal source build of **ORT 1.29.0** ([miyako/onnx-genai](https://github.com/miyako/onnx-genai/tree/main/onnxruntime) at `964c4ac6`, source revision `2e2543fb` per its `BUILD_INFO.json`). `scripts/onnxruntime_intel.py` extracts its x86_64 slice, which ships as `Resources/bin/macOS/libonnxruntime.dylib` and is loaded through `ORT_DYLIB_PATH` | `ort-load-dynamic` |
 
-The Intel build is a release gate, not an optional extra.
-`build_onnxruntime.py` checks the library after building:
+The Intel runtime is a release gate, not an optional extra.
+`onnxruntime_intel.py` first checks every downloaded file against its pinned
+SHA-256. On macOS it then inspects the slice:
 
 * thin x86_64 only;
 * system-only dynamic dependencies (`otool -L` allowlist);
 * exports `OrtGetApiBase`;
-* no non-CPU execution provider symbols.
+* no non-CPU execution provider symbols;
+* `codesign --verify --strict` passes.
 
-It then records the build command, toolchain, SHA-256 and minimum macOS
-version in `onnxruntime-manifest.json`. That file ships as
-`Resources/licenses/onnxruntime-build.json`. If the Intel library is missing
-or fails to load, conversions return `missing_onnxruntime`.
+It records the source pins, `BUILD_INFO.json`, the signature, the SHA-256 and
+the minimum macOS version in `onnxruntime-manifest.json`. That file ships as
+`Resources/licenses/onnxruntime-build.json`.
+
+The Intel engine runs on ORT 1.29 while the other targets use 1.31. This works
+because the `ort` crate requires only API 17 or later. The models' numerical
+behavior on 1.29 is checked by the native Intel real-engine tests in CI. If
+the Intel library is missing or fails to load, conversions return
+`missing_onnxruntime`.
 
 ## Licenses
 

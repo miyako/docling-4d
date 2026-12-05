@@ -89,9 +89,9 @@ jobs:
         if: hashFiles('upstream.json') != ''
         run: git submodule update --init --depth 1 upstream/docling.rs
         shell: bash
-      - name: Build CPU-only ONNX Runtime 1.31.0 from source (native Intel macOS)
+      - name: Fetch and inspect the pinned vendored Intel ONNX Runtime
         if: hashFiles('upstream.json') != '' && matrix.target == 'macos-x64'
-        run: python scripts/build_onnxruntime.py --root .
+        run: python scripts/onnxruntime_intel.py --root .
         shell: bash
       - name: Build and check the docling-rs engine natively
         if: hashFiles('upstream.json') != ''
@@ -102,6 +102,17 @@ jobs:
           else
             python scripts/build_engine.py --root . --target "$CLI_TARGET"
           fi
+        shell: bash
+      - name: Real conversions on native Intel with the bundled runtime
+        if: hashFiles('upstream.json') != '' && matrix.target == 'macos-x64'
+        env:
+          DOCLING_4D_ENGINE: build/macos-x64/engine/docling-rs
+          DOCLING_4D_MODELS: build/models
+          DOCLING_4D_ORT: build/macos-x64/onnxruntime/libonnxruntime.dylib
+          DOCLING_4D_REQUIRE_ENGINE: '1'
+        run: |
+          python scripts/models.py fetch --dest build/models
+          python -m unittest tests.test_cli.EngineTests -v
         shell: bash
       - uses: actions/upload-artifact@v4
         with:

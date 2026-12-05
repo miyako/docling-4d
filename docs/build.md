@@ -7,7 +7,7 @@ write a manifest that binds the commit, the inputs and the binary SHA-256.
 | Target | Runner (CI) | Notes |
 |---|---|---|
 | `macos-arm64` | `macos-15` | engine statically links ORT 1.31.0 |
-| `macos-x64` | `macos-15-intel` | ORT built from source first, engine uses `ort-load-dynamic` |
+| `macos-x64` | `macos-15-intel` | vendored ORT 1.29.0 (x86_64 slice), engine uses `ort-load-dynamic` |
 | `windows-x64` | `windows-2022` | MSVC, static CRT for the adapter |
 
 Prerequisites:
@@ -15,7 +15,6 @@ Prerequisites:
 * Python 3.12. CI uses Rust 1.99.1; upstream's minimum is 1.92.
 * `git submodule update --init upstream/docling.rs`, at the pinned commit
   `cf57df5a`.
-* On Intel macOS only: Xcode, CMake and Python, to build ONNX Runtime.
 
 Cross-compiling the engine is not supported: build each target on its own
 native host.
@@ -31,41 +30,50 @@ vectors in `tests/cli-contract.json`. Cases marked `"stage":"component"` need
 the assembled engine and models; they run in the host and acceptance stages.
 It also writes `build-manifest.json`.
 
-## 2. Intel macOS ONNX Runtime (native Intel macOS only)
+## 2. Intel macOS ONNX Runtime
 
 ```sh
-python3 scripts/build_onnxruntime.py --root .
+python3 scripts/onnxruntime_intel.py --root .
 ```
+
+There is no prebuilt osx-x86_64 ONNX Runtime, and the source can no longer
+be built: Microsoft removed `github.com/microsoft/onnxruntime` around
+2026-11-17. The component therefore uses the maintainer's vendored ONNX
+Runtime **1.29.0**. It is a universal source build, Developer ID-signed and
+notarized, kept in
+[miyako/onnx-genai](https://github.com/miyako/onnx-genai/tree/main/onnxruntime)
+at commit `964c4ac6aef691a655564a22c19ed53b3dcb42dd`, directory
+`onnxruntime/1.29.0`. Its `BUILD_INFO.json` records source revision
+`2e2543fbe9fae542f921d47a72d21d5a4ef0b710`.
 
 The script does the following:
 
-1. Downloads GitHub's source archive of commit
-   `402979ac1bef89dcd55add41eaa7277c407599eb` (tag `v1.31.0`). It verifies the
-   commit id that GitHub embeds in the archive, then `VERSION_NUMBER`. An
-   anonymous `git clone` prompted for credentials on the hosted Intel runner.
-   A clean git checkout at that commit can be passed with `--source` instead.
-3. Runs `build.sh` with the following flags:
-   * `--config Release --build_shared_lib --parallel --skip_tests`
-   * `--osx_arch x86_64 --apple_deploy_target 13.4`
-   * CoreML, XNNPACK, KleidiAI and unit tests switched off; CPU EP only
-   * `--no_telemetry` when the pinned source supports it
-4. Gives the library the install name `@loader_path/libonnxruntime.dylib`
-   and strips it.
-5. Inspects it: x86_64 only, system dependencies only, `OrtGetApiBase`
-   exported, no other execution providers.
+1. Downloads `libonnxruntime.dylib`, `LICENSE`, `ThirdPartyNotices.txt` and
+   `BUILD_INFO.json` from raw.githubusercontent.com at that commit. Each must
+   match its SHA-256 in `upstream.json`.
+2. Extracts the x86_64 slice byte for byte, so its own code signature stays
+   valid. The slice must match the pinned `x86_64_sha256`.
+3. On macOS, inspects the slice:
+   * thin x86_64;
+   * system dependencies only;
+   * `OrtGetApiBase` exported;
+   * no non-CPU execution provider;
+   * `codesign --verify --strict` passes.
+
+   It records the signature authority and the minimum macOS version.
 
 Output in `build/macos-x64/onnxruntime/`:
 
 * `libonnxruntime.dylib`
 * `LICENSE`
 * `ThirdPartyNotices.txt`
+* `BUILD_INFO.json`
 * `onnxruntime-manifest.json`
 
-The script refuses to run anywhere except native Intel macOS (not Rosetta).
-CI takes this from the `macos-15-intel` job. The build takes about an hour.
-The exact `build.sh` flag names were taken from the upstream build scripts.
-They could not be re-checked against the v1.31.0 source from the authoring
-sandbox, so the first Intel CI run is their verification.
+Assembly refuses the runtime unless the macOS inspection passed. The engine's
+`ort` 2.0.0-rc.15 needs ONNX Runtime API 17 or later; no `api-N` feature is
+enabled, so 1.29 loads. The Intel CI job proves that the models actually run
+on 1.29 by running the real engine test suite natively against this library.
 
 ## 3. Engine (`docling-rs`)
 
@@ -151,7 +159,8 @@ CI fails when this file is stale (`licenses.py check`).
 * **native** (×3):
   * adapter tests and build;
   * submodule checkout;
-  * the Intel ORT build (Intel job only);
+  * the vendored Intel ORT fetch and inspection, plus real conversions
+    with the models (Intel job only);
   * engine build.
   
   Each job uploads `cli-<target>` with the adapter, engine and manifests; the

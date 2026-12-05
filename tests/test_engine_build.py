@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_engine  # noqa: E402
-import build_onnxruntime  # noqa: E402
+import onnxruntime_intel  # noqa: E402
 
 UPSTREAM = json.loads((ROOT / "upstream.json").read_text(encoding="utf-8"))
 
@@ -23,8 +23,9 @@ class EnginePolicyTests(unittest.TestCase):
         self.assertEqual(pin["tag"], "v2.94.2")
         self.assertEqual(pin["version"], "2.94.2")
         self.assertRegex(pin["commit"], r"^[0-9a-f]{40}$")
-        self.assertEqual(UPSTREAM["onnxruntime"]["version"], "1.31.0")
-        self.assertEqual(UPSTREAM["onnxruntime"]["commit"], "402979ac1bef89dcd55add41eaa7277c407599eb")
+        self.assertEqual(UPSTREAM["onnxruntime"]["statically_linked"]["version"], "1.31.0")
+        self.assertEqual(UPSTREAM["onnxruntime"]["intel_macos"]["version"], "1.29.0")
+        self.assertEqual(UPSTREAM["onnxruntime"]["intel_macos"]["commit"], "964c4ac6aef691a655564a22c19ed53b3dcb42dd")
         self.assertEqual(UPSTREAM["models"]["snapshot"], "models-v1-4bf6ab59c6bf")
 
     def test_features_default_plus_chunking_and_dynamic_runtime_only_on_intel(self):
@@ -83,104 +84,79 @@ class EnginePolicyTests(unittest.TestCase):
                     build_engine.verify(root, "macos-arm64")
 
 
-class OnnxRuntimePolicyTests(unittest.TestCase):
-    def test_build_command_is_cpu_only_x86_64(self):
-        command = build_onnxruntime.build_command(Path("/src"), "13.4", 8, True)
-        self.assertIn("--build_shared_lib", command)
-        self.assertIn("--no_telemetry", command)
-        self.assertEqual(command[command.index("--osx_arch") + 1], "x86_64")
-        self.assertEqual(command[command.index("--apple_deploy_target") + 1], "13.4")
-        for define in ("CMAKE_OSX_ARCHITECTURES=x86_64", "onnxruntime_USE_COREML=OFF",
-                       "onnxruntime_USE_XNNPACK=OFF", "onnxruntime_BUILD_UNIT_TESTS=OFF"):
-            self.assertIn(define, command)
-        self.assertFalse([part for part in command if part.startswith("--use_")])
-        self.assertNotIn("--no_telemetry", build_onnxruntime.build_command(Path("/src"), "13.4", 8, False))
+class OnnxRuntimeIntelTests(unittest.TestCase):
+    """The vendored Intel runtime: pinned files, byte-exact x86_64 slice, verify gate."""
 
-    def test_only_native_intel_macos_builds(self):
-        with patch("platform.system", return_value="Darwin"), patch("platform.machine", return_value="arm64"):
-            with self.assertRaisesRegex(ValueError, "native Intel"):
-                build_onnxruntime.require_native_intel_mac()
-        with patch("platform.system", return_value="Linux"), patch("platform.machine", return_value="x86_64"):
-            with self.assertRaisesRegex(ValueError, "native Intel"):
-                build_onnxruntime.require_native_intel_mac()
+    PIN = UPSTREAM["onnxruntime"]["intel_macos"]
+
+    @staticmethod
+    def fat(x86, arm=b"\xcf\xfa\xed\xfe" + b"A" * 60):
+        import struct
+        header = struct.pack(">II", 0xCAFEBABE, 2)
+        offset_x86, offset_arm = 4096, 4096 + 4096
+        header += struct.pack(">IIIII", 0x01000007, 3, offset_x86, len(x86), 12)
+        header += struct.pack(">IIIII", 0x0100000C, 0, offset_arm, len(arm), 14)
+        data = bytearray(offset_arm + len(arm))
+        data[:len(header)] = header
+        data[offset_x86:offset_x86 + len(x86)] = x86
+        data[offset_arm:] = arm
+        return bytes(data)
+
+    def test_slice_extraction_is_byte_exact(self):
+        x86 = b"\xcf\xfa\xed\xfe" + bytes(range(256)) * 3
+        self.assertEqual(onnxruntime_intel.x86_64_slice(self.fat(x86)), x86)
+        with self.assertRaisesRegex(ValueError, "universal"):
+            onnxruntime_intel.x86_64_slice(x86)
+
+    def fixture(self, root, files):
+        upstream = json.loads((ROOT / "upstream.json").read_text())
+        upstream["onnxruntime"]["intel_macos"]["files"] = {n: onnxruntime_intel.sha256_bytes(d) for n, d in files.items()}
+        upstream["onnxruntime"]["intel_macos"]["x86_64_sha256"] = onnxruntime_intel.sha256_bytes(
+            onnxruntime_intel.x86_64_slice(files["libonnxruntime.dylib"]))
+        (root / "upstream.json").write_text(json.dumps(upstream))
+
+    def test_fetch_checks_every_pinned_digest_and_verify_requires_macos_inspection(self):
+        x86 = b"\xcf\xfa\xed\xfe" + b"x" * 100
+        files = {"libonnxruntime.dylib": self.fat(x86), "LICENSE": b"MIT", "ThirdPartyNotices.txt": b"notices",
+                 "BUILD_INFO.json": json.dumps({"version": "1.29.0", "source_revision": "a" * 40}).encode()}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root, files)
+            requested = []
+
+            def fetcher(url):
+                requested.append(url)
+                return files[url.rsplit("/", 1)[1]]
+            with patch("platform.system", return_value="Linux"):
+                library, manifest = onnxruntime_intel.fetch(root, fetcher)
+            self.assertTrue(all(url.startswith(
+                f"https://raw.githubusercontent.com/miyako/onnx-genai/{self.PIN['commit']}/onnxruntime/1.29.0/")
+                for url in requested))
+            self.assertEqual(library.read_bytes(), x86)
+            self.assertEqual(manifest["inspection"]["status"], "not_run")
+            with self.assertRaisesRegex(ValueError, "inspection"):
+                onnxruntime_intel.verify(root)
+            path = root / "build/macos-x64/onnxruntime/onnxruntime-manifest.json"
+            path.write_text(json.dumps(dict(manifest, inspection={"status": "passed"})))
+            onnxruntime_intel.verify(root)
+            path.write_text(json.dumps(dict(manifest, inspection={"status": "passed"}, commit_pin="0" * 40)))
+            with self.assertRaisesRegex(ValueError, "commit_pin"):
+                onnxruntime_intel.verify(root)
+            path.write_text(json.dumps(dict(manifest, inspection={"status": "passed"})))
+            (root / "build/macos-x64/onnxruntime/ThirdPartyNotices.txt").unlink()
+            with self.assertRaisesRegex(ValueError, "notice"):
+                onnxruntime_intel.verify(root)
+            tampered = dict(files, LICENSE=b"changed")
+            with self.assertRaisesRegex(ValueError, "LICENSE"):
+                onnxruntime_intel.fetch(root, lambda url: tampered[url.rsplit("/", 1)[1]])
 
     def test_dependency_allowlist(self):
         for allowed in ("/usr/lib/libc++.1.dylib", "/usr/lib/libSystem.B.dylib",
                         "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation"):
-            self.assertTrue(build_onnxruntime.ALLOWED_DYLIBS.match(allowed), allowed)
+            self.assertTrue(onnxruntime_intel.ALLOWED_DYLIBS.match(allowed), allowed)
         for foreign in ("/opt/homebrew/lib/libprotobuf.dylib", "@rpath/libdnnl.dylib",
                         "/System/Library/Frameworks/CoreML.framework/Versions/A/CoreML"):
-            self.assertFalse(build_onnxruntime.ALLOWED_DYLIBS.match(foreign), foreign)
-
-    def test_verify_binds_pin_and_hash(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            shutil.copy2(ROOT / "upstream.json", root / "upstream.json")
-            output = root / "build/macos-x64/onnxruntime"
-            output.mkdir(parents=True)
-            library = output / "libonnxruntime.dylib"
-            library.write_bytes(b"dylib")
-            for notice in ("LICENSE", "ThirdPartyNotices.txt"):
-                (output / notice).write_text("notice")
-            pin = UPSTREAM["onnxruntime"]
-            manifest = {"target": "macos-x64", "version": pin["version"], "tag": pin["tag"],
-                        "source_commit": pin["commit"], "execution_provider": "cpu",
-                        "sha256": build_onnxruntime.sha256(library),
-                        "notices": ["LICENSE", "ThirdPartyNotices.txt"]}
-            (output / "onnxruntime-manifest.json").write_text(json.dumps(manifest))
-            build_onnxruntime.verify(root)
-            (output / "onnxruntime-manifest.json").write_text(json.dumps(dict(manifest, source_commit="0" * 40)))
-            with self.assertRaisesRegex(ValueError, "source_commit"):
-                build_onnxruntime.verify(root)
-            (output / "onnxruntime-manifest.json").write_text(json.dumps(manifest))
-            (output / "ThirdPartyNotices.txt").unlink()
-            with self.assertRaisesRegex(ValueError, "notice"):
-                build_onnxruntime.verify(root)
-
-
-class OnnxRuntimeSourceArchiveTests(unittest.TestCase):
-    """The pinned commit is fetched as a GitHub archive whose embedded id is checked."""
-
-    def archive(self, commit, version="1.31.0"):
-        import io
-        import tarfile
-        buffer = io.BytesIO()
-        with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.PAX_FORMAT,
-                          pax_headers={"comment": commit}) as tar:
-            prefix = f"onnxruntime-{UPSTREAM['onnxruntime']['commit']}/"
-            for name, data in ((prefix + "VERSION_NUMBER", version.encode() + b"\n"),
-                               (prefix + "tools/ci_build/build_args.py", b"'--no_telemetry'\n")):
-                info = tarfile.TarInfo(name)
-                info.size = len(data)
-                tar.addfile(info, io.BytesIO(data))
-        buffer.seek(0)
-        return buffer
-
-    def test_matching_archive_is_extracted_and_recorded(self):
-        pin = UPSTREAM["onnxruntime"]
-        with tempfile.TemporaryDirectory() as temp:
-            source = Path(temp) / "src"
-            with patch("urllib.request.urlopen", return_value=self.archive(pin["commit"])) as opened:
-                record = build_onnxruntime.checkout(source, pin)
-            self.assertEqual(opened.call_args[0][0], f"{pin['repository']}/archive/{pin['commit']}.tar.gz")
-            self.assertEqual(record["commit"], pin["commit"])
-            self.assertEqual(record["kind"], "archive")
-            self.assertEqual((source / "VERSION_NUMBER").read_text().strip(), "1.31.0")
-            self.assertTrue((source / "tools/ci_build/build_args.py").is_file())
-            # A second run reuses the verified tree without downloading.
-            with patch("urllib.request.urlopen", side_effect=AssertionError("no download")):
-                self.assertEqual(build_onnxruntime.checkout(source, pin)["commit"], pin["commit"])
-
-    def test_wrong_embedded_commit_or_version_is_refused(self):
-        pin = UPSTREAM["onnxruntime"]
-        with tempfile.TemporaryDirectory() as temp:
-            with patch("urllib.request.urlopen", return_value=self.archive("f" * 40)):
-                with self.assertRaisesRegex(ValueError, "archive commit"):
-                    build_onnxruntime.checkout(Path(temp) / "a", pin)
-            with patch("urllib.request.urlopen", return_value=self.archive(pin["commit"], "1.30.0")):
-                with self.assertRaisesRegex(ValueError, "VERSION_NUMBER"):
-                    build_onnxruntime.checkout(Path(temp) / "b", pin)
-
+            self.assertFalse(onnxruntime_intel.ALLOWED_DYLIBS.match(foreign), foreign)
 
 if __name__ == "__main__":
     unittest.main()

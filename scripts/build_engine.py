@@ -8,8 +8,8 @@
 The engine is built from the `upstream/docling.rs` submodule at the exact
 commit in upstream.json with its own Cargo.lock (`--locked`), the upstream
 default features plus `chunking`, and on Intel macOS `ort-load-dynamic`
-(no prebuilt x86_64 ONNX Runtime exists; the component bundles a
-source-built one, see build_onnxruntime.py). No GPU/pdfium/serve features.
+(no prebuilt x86_64 ONNX Runtime exists; the component bundles the
+maintainer's vendored build, see onnxruntime_intel.py). No GPU/pdfium/serve features.
 
 Output: build/<target>/engine/docling-rs[.exe] and engine-manifest.json,
 binding the upstream tag/commit, features, toolchain, this repository's commit
@@ -161,7 +161,7 @@ def build(root, target, onnxruntime=None, jobs=None):
     reported = check_version_line(line, upstream, features)
     if target == "macos-x64" and "ONNX Runtime" not in line:
         raise ValueError("the Intel engine did not load ONNX Runtime; pass --onnxruntime with the "
-                         "source-built 1.31.0 library: " + line)
+                         "Intel runtime from onnxruntime_intel.py: " + line)
 
     manifest = {
         "schema": 1,

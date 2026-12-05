@@ -82,11 +82,12 @@ packaged:
 | Adapter Rust unit tests | passed | 14 passed (linux-x64) |
 | Adapter process tests | passed | 4 passed (linux-x64) |
 | Real engine tests | passed | 11 passed (linux-x64 development engine); with the 4 process tests, 15 in 82 s |
+| Real engine tests on ONNX Runtime 1.29.0 | passed | same 11 tests with the PyPI 1.29.0 Linux library, the version of the vendored Intel runtime (Linux, not Intel macOS) |
 | CLI contract vectors, both stages | passed | `test_contract.py` against staged linux-x64 resources |
 | Rust notices (`licenses.py check`) | passed | 404 crates across the three release triples |
 | Native adapter and engine build, macOS arm64 | not_run | needs a macOS arm64 runner (CI native job) |
 | Native adapter and engine build, macOS x64 | not_run | needs Intel macOS (CI native job) |
-| Intel ONNX Runtime 1.31.0 source build | not_run | needs native Intel macOS. The `build.sh` flags are unverified against the v1.31.0 source (github.com/microsoft/onnxruntime was not reachable) |
+| Intel ONNX Runtime (vendored 1.29.0) | not_run (inspection) | download and SHA-256 pins checked in this container; the macOS inspection (lipo/otool/nm/codesign) and real Intel conversions run in the CI macos-x64 job |
 | Native adapter and engine build, Windows x64 | not_run | needs a Windows x64 runner (CI native job) |
 | Model fetch through the pinned downloader | not_run | deb.debian.org was not reachable. The Liberation font digests are provisional (see [models.md](models.md)) until the CI assembly job confirms them |
 | Universal lipo assembly and packaging gate | not_run | needs macOS and all three native artifacts |

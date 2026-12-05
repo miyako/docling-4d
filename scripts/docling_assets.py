@@ -5,7 +5,7 @@ Called by `ci_config.py assemble` after the template's adapter assembly, and by
 
 Assembled layout (component/<name>/Resources/):
   bin/macOS/docling-rs              universal engine (lipo of both native slices)
-  bin/macOS/libonnxruntime.dylib    source-built CPU ONNX Runtime 1.31.0, x86_64
+  bin/macOS/libonnxruntime.dylib    vendored CPU ONNX Runtime 1.29.0 (x86_64 slice)
   bin/Windows/docling-rs.exe        Windows x64 engine
   models/                           pinned model snapshot, verified against
                                     cli/models-manifest.json (no .models/ level)
@@ -13,7 +13,7 @@ Assembled layout (component/<name>/Resources/):
 
 Inputs (all produced from the same revision and checked here):
   build/<target>/engine/            build_engine.py output + engine-manifest.json
-  build/macos-x64/onnxruntime/      build_onnxruntime.py output + manifest
+  build/macos-x64/onnxruntime/      onnxruntime_intel.py output + manifest
   build/models/                     models.py fetch output
 """
 import json
@@ -23,7 +23,7 @@ import struct
 import subprocess
 
 import build_engine
-import build_onnxruntime
+import onnxruntime_intel
 import models
 
 ENGINE = "docling-rs"
@@ -44,7 +44,7 @@ def assemble(root, resources):
     _no_symlinks(resources)
     for target in build_engine.RELEASE_TARGETS:
         build_engine.verify(root, target)
-    build_onnxruntime.verify(root)
+    onnxruntime_intel.verify(root)
     intel = root / "build/macos-x64/engine" / ENGINE
     arm = root / "build/macos-arm64/engine" / ENGINE
     windows = root / "build/windows-x64/engine" / (ENGINE + ".exe")

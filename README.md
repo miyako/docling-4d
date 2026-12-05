@@ -32,7 +32,7 @@ See [docs/architecture.md](docs/architecture.md).
 | Engine | docling.rs v2.94.2 (`cf57df5a`), `chunking` feature, CPU only |
 | Models | snapshot `models-v1-4bf6ab59c6bf`: 71 files, 923 MB (layout, TableFormer, OCR, picture classifier, ASR, chunk tokenizer, Liberation/DejaVu fonts) |
 | Targets | macOS universal (arm64 + x86_64, macOS 13.4+), Windows x64 |
-| ONNX Runtime | 1.31.0, CPU. Statically linked on arm64 and Windows. On Intel macOS, built from source and bundled as `libonnxruntime.dylib` |
+| ONNX Runtime | CPU only. 1.31.0 statically linked on arm64 and Windows. On Intel macOS, the maintainer's vendored, signed 1.29.0 build, bundled as `libonnxruntime.dylib` (the 1.31.0 source was removed from GitHub; see [docs/build.md](docs/build.md)) |
 
 ## Install
 
@@ -141,7 +141,8 @@ is pinned by `workflow-contract.json` and checked with
 `tooling/requirements-workflow.txt`. The native CI jobs work as follows:
 
 * Every native job builds the adapter and the engine.
-* The Intel macOS job also builds ONNX Runtime from source.
+* The Intel macOS job also fetches the pinned vendored ONNX Runtime and runs
+  real conversions against it.
 * The assembly job fetches the pinned models and runs lipo to create the
   universal binaries.
 * Hosted 4D acceptance runs only when the repository variable

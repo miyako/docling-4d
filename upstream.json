@@ -7,8 +7,12 @@
     "version": "2.94.2",
     "submodule": "upstream/docling.rs",
     "cargo_package": "docling-cli",
-    "cargo_features": ["chunking"],
-    "intel_macos_extra_features": ["ort-load-dynamic"],
+    "cargo_features": [
+      "chunking"
+    ],
+    "intel_macos_extra_features": [
+      "ort-load-dynamic"
+    ],
     "executable": "docling-rs"
   },
   "models": {
@@ -16,15 +20,38 @@
     "url": "https://github.com/docling-project/docling.rs/releases/download/models-v1-4bf6ab59c6bf",
     "sha256sums_sha256": "4bf6ab59c6bf29c4ec75e7b2c98069c2befdfec085a26fa2e3c7b5ea5e5003bd",
     "downloader": "scripts/install/download_dependencies.sh",
-    "downloader_arguments": ["--with-fonts"]
+    "downloader_arguments": [
+      "--with-fonts"
+    ]
   },
   "onnxruntime": {
-    "version": "1.31.0",
-    "repository": "https://github.com/microsoft/onnxruntime",
-    "tag": "v1.31.0",
-    "commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+    "execution_provider": "cpu",
     "intel_macos_library": "libonnxruntime.dylib",
-    "execution_provider": "cpu"
+    "statically_linked": {
+      "version": "1.31.0",
+      "targets": [
+        "macos-arm64",
+        "windows-x64"
+      ],
+      "how": "ort-sys 2.0.0-rc.15 download-binaries, pinned by the upstream Cargo.lock",
+      "upstream_commit": "402979ac1bef89dcd55add41eaa7277c407599eb"
+    },
+    "intel_macos": {
+      "version": "1.29.0",
+      "origin": "vendored",
+      "repository": "https://github.com/miyako/onnx-genai",
+      "commit": "964c4ac6aef691a655564a22c19ed53b3dcb42dd",
+      "directory": "onnxruntime/1.29.0",
+      "library": "libonnxruntime.dylib",
+      "files": {
+        "libonnxruntime.dylib": "3e9d5b13b189fef5178872df481f8719206e61027b20a21f3d784ae792c31a8b",
+        "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "ThirdPartyNotices.txt": "53d3fa5821ac016ac24dd35775c996efec86e2ae0841e9a3a5e146c0ae916845",
+        "BUILD_INFO.json": "fe727e916c83a80f7fd5c8076135b98cfffbbc237405102f6f748d5aadcb739e"
+      },
+      "x86_64_sha256": "34ef6c4c966ffe0bb176393cd75850ab1a0ffb198e74e30f096ba04e21e29b5b",
+      "reason": "github.com/microsoft/onnxruntime was removed around 2026-11-17, so 1.31.0 can no longer be built from official source"
+    }
   },
   "macos_deployment_target": "13.4"
 }
