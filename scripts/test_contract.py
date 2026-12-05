@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run every tests/cli-contract.json vector (build and component stages)
-against an assembled component Resources directory: the packaged adapter
+against an assembled component Resources (or Resources/bin) directory: the packaged adapter
 beside its engine, runtime and verified model bundle."""
 import argparse
 import json
@@ -22,7 +22,10 @@ def main():
     args = parser.parse_args()
     config = load_config(args.root, initialized=True)
     platform, suffix = PLATFORMS[sys.platform]
-    adapter = args.resources / "bin" / platform / (config["cli"] + suffix)
+    # Accept the component Resources folder or its bin/ folder (what
+    # `ci_config.py assemble` reports as its `resources` output).
+    bin_dir = args.resources if args.resources.name == "bin" else args.resources / "bin"
+    adapter = bin_dir / platform / (config["cli"] + suffix)
     try:
         smoke_test(adapter, config["version"], args.root / "tests/cli-contract.json", prefix=tuple(args.prefix),
                    stage="component", fixtures=args.root / "tests/fixtures")
