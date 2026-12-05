@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "component-cli"
+name = "docling"
 version = "0.1.0"

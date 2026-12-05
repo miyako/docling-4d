@@ -60,7 +60,7 @@ requires a fresh template. **The feature description is recorded, not automatica
 implemented.** Read [AGENTS.md](AGENTS.md) for the end-to-end agent workflow.
 
 After initialization, optional `scripts/rename_feature.py --root . --class NAME`
-rewrites only the known Greeting identity/configuration registry. It does **not**
+rewrites only the known Docling identity/configuration registry. It does **not**
 implement the new API or protocol. Follow the playbook's full replacement
 inventory, including build smoke tests, host assertions and completion metadata.
 
@@ -124,7 +124,7 @@ component/<repository>/
   Project/Sources/Classes/
     _CLI.4dm                          generic resource resolver
     _Process.4dm                      generic quoting/execution/status adapter
-    Greeting.4dm                      replaceable feature API
+    Docling.4dm                      replaceable feature API
   Project/Sources/Methods/_CaptureError.4dm
   Documentation/Classes/*.md           class contracts
   Resources/logo.png + logo.svg        copied from assets/ by the build
@@ -140,15 +140,15 @@ scripts/                              initialize/build/compile/package/test
 The **component/project/catalog/package/release ZIP name MUST equal the repository
 basename** for dependency-manager releases. Namespace is independent:
 `settings.4DSettings` is XML with
-`<general component_classStore_name="TemplateCLI"/>`.
-Host code uses `cs.TemplateCLI.Greeting`; internal code uses `cs.Greeting`.
+`<general component_classStore_name="docling"/>`.
+Host code uses `cs.docling.Docling`; internal code uses `cs.Docling`.
 4D shares classes through the namespace: underscores are internal **by
 convention**, not private access or an exported-class manifest.
 
 Class docs:
-[Greeting](component/4d-component-template/Documentation/Classes/Greeting.md),
-[_CLI](component/4d-component-template/Documentation/Classes/_CLI.md),
-[_Process](component/4d-component-template/Documentation/Classes/_Process.md).
+[Docling](component/docling-4d/Documentation/Classes/Docling.md),
+[_CLI](component/docling-4d/Documentation/Classes/_CLI.md),
+[_Process](component/docling-4d/Documentation/Classes/_Process.md).
 The actual compiler generates `Resources/en.lproj/syntaxEN.json`, preventing
 stale completion metadata.
 
@@ -157,14 +157,14 @@ stale completion metadata.
 After installation, use your initialized namespace:
 
 ```4d
-var $tool : cs.TemplateCLI.Greeting
+var $tool : cs.docling.Docling
 var $result : Object
 var $target : Text
 $target:="macOS-universal"
 If (Is Windows)
   $target:="Windows-x64"
 End if
-$tool:=cs.TemplateCLI.Greeting.new($target)
+$tool:=cs.docling.Docling.new($target)
 $result:=$tool.greet("4D")
 If ($result.ok)
   ALERT($result.value.message)  // Hello, 4D!
@@ -188,8 +188,8 @@ UTF-8, exactly one JSON line, LF on both systems, protocol version 1:
 
 | Invocation | Status / stdout / stderr |
 | --- | --- |
-| `component-cli greet --name "4D"` | 0 / `{"protocol":1,"message":"Hello, 4D!"}` + LF / empty |
-| `component-cli --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
+| `docling greet --name "4D"` | 0 / `{"protocol":1,"message":"Hello, 4D!"}` + LF / empty |
+| `docling --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
 | Invalid/unknown/missing/duplicate args, empty or malformed UTF-8 name | 2 / empty / error JSON below + LF |
 
 ```json

@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "initialized": false,
-  "repository": "4d-component-template",
-  "namespace": "TemplateCLI",
-  "cli": "component-cli",
-  "language": null,
-  "feature": "Deterministic UTF-8 greeting example",
-  "version": "0.1.0"
+  "initialized": true,
+  "repository": "docling-4d",
+  "namespace": "docling",
+  "cli": "docling",
+  "language": "rust",
+  "feature": "Wrap docling.rs document conversion with typed 4D inputs/outputs, chunking, and synchronous plus callback-based asynchronous APIs",
+  "version": "0.1.0",
+  "feature_class": "Docling"
 }

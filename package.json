@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "docling-4d",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "Wrap docling.rs document conversion with typed 4D inputs/outputs, chunking, and synchronous plus callback-based asynchronous APIs",
   "license": "MIT",
   "tool": {
     "platform": "macos",
