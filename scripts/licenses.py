@@ -17,6 +17,11 @@ recorded; identical texts are written once.
 This is a deterministic redistribution aid, not a legal audit. Notices that
 are not Rust crates (ONNX Runtime, models, fonts, the Rust standard library)
 are handled by docling_assets.py and Resources/licenses/README.md.
+
+The recorded ``cli/Cargo.lock`` digest masks the adapter's own package
+version line: release bumps rewrite it without touching the dependency
+graph, so it must not invalidate the notices. Any other lockfile change
+still changes the digest.
 """
 import argparse
 import hashlib
@@ -60,12 +65,27 @@ def reachable(meta, root_name):
     return {pid: packages[pid] for pid in seen}
 
 
+def adapter_name(root):
+    return json.loads((root / "template.json").read_text(encoding="utf-8"))["cli"]
+
+
+def lock_digest(root, name):
+    """SHA-256 of cli/Cargo.lock with the adapter's own package version masked."""
+    text = (root / "cli/Cargo.lock").read_text(encoding="utf-8")
+    pattern = re.compile(r'(?m)^\[\[package\]\]\r?\nname\s*=\s*"' + re.escape(name)
+                         + r'"\r?\nversion\s*=\s*"[^"]*"')
+    masked, count = pattern.subn('[[package]]\nname = "' + name + '"\nversion = "masked"', text)
+    if count != 1:
+        raise ValueError(f"expected exactly one {name} package in cli/Cargo.lock")
+    return hashlib.sha256(masked.encode("utf-8")).hexdigest()
+
+
 def crates(root):
     upstream = json.loads((root / "upstream.json").read_text(encoding="utf-8"))
     engine = root / upstream["docling_rs"]["submodule"]
-    adapter_name = json.loads((root / "template.json").read_text(encoding="utf-8"))["cli"]
+    adapter = adapter_name(root)
     found = {}
-    for workspace, name in ((root / "cli", adapter_name), (engine, upstream["docling_rs"]["cargo_package"])):
+    for workspace, name in ((root / "cli", adapter), (engine, upstream["docling_rs"]["cargo_package"])):
         for triple in TRIPLES:
             for package in reachable(metadata(workspace, triple), name).values():
                 if package["source"] is None:
@@ -93,7 +113,7 @@ def render(root):
         rows.append(f"| {package['name']} | {package['version']} | {license_id} | "
                     f"{package.get('repository') or ''} | {', '.join(refs) or '**no license file in crate source**'} |")
     locks = {
-        "cli/Cargo.lock": hashlib.sha256((root / "cli/Cargo.lock").read_bytes()).hexdigest(),
+        "cli/Cargo.lock": lock_digest(root, adapter_name(root)),
         "upstream Cargo.lock": hashlib.sha256(
             (root / json.loads((root / "upstream.json").read_text())["docling_rs"]["submodule"] / "Cargo.lock").read_bytes()).hexdigest(),
     }
