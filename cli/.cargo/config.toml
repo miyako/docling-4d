@@ -1,0 +1,4 @@
+# The adapter must start on a clean Windows x64 machine without the Visual C++
+# redistributable: link the C runtime statically (no VCRUNTIME140.dll import).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

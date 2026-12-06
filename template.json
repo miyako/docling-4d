@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "initialized": true,
+  "repository": "docling-4d",
+  "namespace": "docling",
+  "cli": "docling",
+  "language": "rust",
+  "feature": "Wrap docling.rs document conversion with typed 4D inputs/outputs, chunking, and synchronous plus callback-based asynchronous APIs",
+  "version": "0.1.0",
+  "feature_class": "Docling"
+}

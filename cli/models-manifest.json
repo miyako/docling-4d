@@ -1,0 +1,520 @@
+{
+  "schema": 1,
+  "upstream": {
+    "repository": "https://github.com/docling-project/docling.rs",
+    "tag": "v2.94.2",
+    "commit": "cf57df5ad9855ccbdf16fb08dd0c59858282c712",
+    "version": "2.94.2"
+  },
+  "snapshot": {
+    "snapshot": "models-v1-4bf6ab59c6bf",
+    "url": "https://github.com/docling-project/docling.rs/releases/download/models-v1-4bf6ab59c6bf",
+    "sha256sums_sha256": "4bf6ab59c6bf29c4ec75e7b2c98069c2befdfec085a26fa2e3c7b5ea5e5003bd"
+  },
+  "downloader": {
+    "script": "scripts/install/download_dependencies.sh",
+    "arguments": [
+      "--with-fonts"
+    ]
+  },
+  "totalSize": 923177556,
+  "files": [
+    {
+      "path": "LICENSE-Apache-2.0.txt",
+      "size": 10280,
+      "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "LICENSE-BSD-3-Clause.txt",
+      "size": 1485,
+      "sha256": "ae8fd386099f71444a5defbbe93764e40f6182dc71ac6be31ee839498f6e8b25",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "LICENSE-CDLA-Permissive-2.0.txt",
+      "size": 2354,
+      "sha256": "4531a67d443284d93ffed0803df5b10634aff21c3d77e381f2d48af01d875868",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "LICENSE-MIT.txt",
+      "size": 1078,
+      "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "LICENSE-pdfium-binaries.txt",
+      "size": 1177,
+      "sha256": "ba26c1263131696b86c10496b5066b918a20b7161822a80c274d0080105f6c93",
+      "license": "BSD-3-Clause",
+      "source": "models.json artifact pdfium"
+    },
+    {
+      "path": "MODELS_NOTICE.md",
+      "size": 11459,
+      "sha256": "2b334a854da0ebe7eb0a64be71233a61b73ee39e3cd77a71b71f2809913fc526",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "SHA256SUMS",
+      "size": 3790,
+      "sha256": "4bf6ab59c6bf29c4ec75e7b2c98069c2befdfec085a26fa2e3c7b5ea5e5003bd",
+      "license": "LicenseRef-Record",
+      "source": "snapshot SHA256SUMS (pinned by snapshot id)"
+    },
+    {
+      "path": "asr/added_tokens.json",
+      "size": 34604,
+      "sha256": "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1",
+      "license": "Apache-2.0",
+      "source": "models.json artifact whisper_tiny"
+    },
+    {
+      "path": "asr/decoder_model.onnx",
+      "size": 118397483,
+      "sha256": "ab79e3f2a9a3d98f159f853a3172120a38af7eb5f7863d706aa7d39c228f009e",
+      "license": "Apache-2.0",
+      "source": "models.json artifact whisper_tiny"
+    },
+    {
+      "path": "asr/encoder_model.onnx",
+      "size": 32904992,
+      "sha256": "6642befb640f950d4a8cbbd17834d59e7e75f575b81ccf213e06b050623ab1dd",
+      "license": "Apache-2.0",
+      "source": "models.json artifact whisper_tiny"
+    },
+    {
+      "path": "asr/vocab.json",
+      "size": 1036584,
+      "sha256": "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a",
+      "license": "Apache-2.0",
+      "source": "models.json artifact whisper_tiny"
+    },
+    {
+      "path": "chunk/tokenizer.json",
+      "size": 466247,
+      "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+      "license": "Apache-2.0",
+      "source": "models.json artifact chunk_tokenizer"
+    },
+    {
+      "path": "en_dict.txt",
+      "size": 190,
+      "sha256": "5662df9d2d03f0e8ca0d3b0649d6acbab904b6a14b3d3521463c71c37c668ce3",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v3_en"
+    },
+    {
+      "path": "export_record.json",
+      "size": 26883,
+      "sha256": "903740ec555190a59b9f11d4d679e2cc72d6625c04860a1065e65fccc036e029",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuMathTeXGyre.ttf",
+      "size": 577708,
+      "sha256": "40da67c0b6b03076504fbda4bf3e7b4f20b35999c98063019a3392fe9b1294fe",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSans-Bold.ttf",
+      "size": 705684,
+      "sha256": "e6476c1b80502924294eed40894c5b18e06c181444ca953e5334262df9c27724",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSans-BoldOblique.ttf",
+      "size": 643292,
+      "sha256": "eb436dca0c2594b73d8b603b892e374fdfd8d885d25ffb4f18df4c4c0b49e50f",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSans-ExtraLight.ttf",
+      "size": 355380,
+      "sha256": "6cb0746a1f68d176bebe83752cee35ebdf726cb1a1e88a01fc038ddf76de9ea8",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSans-Oblique.ttf",
+      "size": 635416,
+      "sha256": "4af75fa16ee6d3ad43e1ecec41862c24954af26a55c6bb1ebb27bd486a50f5f4",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSans.ttf",
+      "size": 757076,
+      "sha256": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansCondensed-Bold.ttf",
+      "size": 665028,
+      "sha256": "38098d0b8edd8430a0f53fb2831b5d36037563a998a620d3c87a4d7591766d20",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansCondensed-BoldOblique.ttf",
+      "size": 611836,
+      "sha256": "43f9fd6b77edf174553cf94857c77c63de7ddb0c6751fd1390e73223518e128f",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansCondensed-Oblique.ttf",
+      "size": 599292,
+      "sha256": "dc3526fa25fae4278c4e34b47d4c049b6923421c70921032a0db11bfe9c1b0cf",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansCondensed.ttf",
+      "size": 680264,
+      "sha256": "8550cd5ca1acb65a8fc7877c46939cd0b4d909f8e7bc1e24716873d918c5e549",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansMono-Bold.ttf",
+      "size": 331992,
+      "sha256": "bce60f1b4421acd9ea51ba6623d7024ecbe6817a953e3654df62a5e6bdf8f769",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansMono-BoldOblique.ttf",
+      "size": 253580,
+      "sha256": "91713a71d550bba22c2a6b2bb2a9ad8f9a159e12e4e9f0a5b2677998ba21213e",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansMono-Oblique.ttf",
+      "size": 251932,
+      "sha256": "742097840c541870e8d6dc5c9b37bb1ceeea6c0dedd1d475faf903ef9df734b0",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSansMono.ttf",
+      "size": 340712,
+      "sha256": "b4a6c3e4faab8773f4ff761d56451646409f29abedd68f05d38c2df667d3c582",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerif-Bold.ttf",
+      "size": 356088,
+      "sha256": "c47b5527bcdc8dcf9ea8c77054454c5a884beaca2f44851a2a823ee639cbf07f",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerif-BoldItalic.ttf",
+      "size": 347460,
+      "sha256": "8d3dd3d31350309042ed226af82b34539bd773518e6107cb352712853ba80308",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerif-Italic.ttf",
+      "size": 345996,
+      "sha256": "2e39b1d50f90b933b00c7bb54a96afd3f86419b3d717c7cf202e36f2d4973e47",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerif.ttf",
+      "size": 380132,
+      "sha256": "42d1edeb7952f31b1f96d767ed7030b08a39e0c372b0071641518864e2bffb51",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerifCondensed-Bold.ttf",
+      "size": 331244,
+      "sha256": "e09aa87c60c3e8de7f4e6c7bfeec8fd9489b6cd975e3033259bca3d6009aed18",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerifCondensed-BoldItalic.ttf",
+      "size": 346508,
+      "sha256": "4cfc5a3700c72413f51c4bb54f09617401a0a63eccb9ff577713e20afa047fa5",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerifCondensed-Italic.ttf",
+      "size": 345324,
+      "sha256": "dfe5bf5336d62ca71de419cccf7fd18ab19a57245dc392891ee76347129807e1",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/DejaVuSerifCondensed.ttf",
+      "size": 346664,
+      "sha256": "685dcdfb8daf32a453d3426a4eb8d881c72146ddd999229354fb757511357995",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/dejavu/LICENSE",
+      "size": 8816,
+      "sha256": "7a083b136e64d064794c3419751e5c7dd10d2f64c108fe5ba161eae5e5958a93",
+      "license": "LicenseRef-DejaVu-Fonts",
+      "source": "downloader --with-fonts (dejavu)"
+    },
+    {
+      "path": "fonts/liberation/LICENSE",
+      "size": 5756,
+      "sha256": "f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationMono-Bold.ttf",
+      "size": 308068,
+      "sha256": "ddce09ee3483b2d5faf61f0baba8592e76e0ac6dd4ab36683e5334c288bf5eef",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationMono-BoldItalic.ttf",
+      "size": 284184,
+      "sha256": "2ec6f3e5bd9b24c7fb04c229a1ee64f600e4072c03a041c96c2d62974c2ede2c",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationMono-Italic.ttf",
+      "size": 281608,
+      "sha256": "016743fc425a1b61eb349c72c02f3da6a1349d1da7a5d9aded27321397eed955",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationMono-Regular.ttf",
+      "size": 319624,
+      "sha256": "5883330d94debd992952cd8f0571b225f478c2d797d3f36c7521b0a5c9bde0f2",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSans-Bold.ttf",
+      "size": 414568,
+      "sha256": "1b5f2da6f4cadce4c05b9ecebe3a6fcd374eb95ae443605e799f4c3287978939",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSans-BoldItalic.ttf",
+      "size": 409108,
+      "sha256": "352e9dc2be89f210dbd3c0fd5dfaf97135de70e0beb5f22378601861462493a7",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSans-Italic.ttf",
+      "size": 415920,
+      "sha256": "93ff5260834141b6f9d8f2b846d427f3a5dc492dbdce8ebdad406e38a38f34bb",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSans-Regular.ttf",
+      "size": 410820,
+      "sha256": "bade59d822652f76e6941aa87b40a87c13d1cc70db98ededb5011127efafd1d3",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSerif-Bold.ttf",
+      "size": 370196,
+      "sha256": "443a4dbd694b6e4689925947b456e0532e10b19c90fa32eb39ea6c2cd9db9ebd",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSerif-BoldItalic.ttf",
+      "size": 376892,
+      "sha256": "4b2635d2ec4d992373dcae577c742a98ecfd841ffc1b8a103b5f10db163dbc7a",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSerif-Italic.ttf",
+      "size": 375760,
+      "sha256": "de18fe26337e03241952dca46398d5b66f3c5738d080bfd284f66e67b926f597",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "fonts/liberation/LiberationSerif-Regular.ttf",
+      "size": 393692,
+      "sha256": "9caef765d2e891c10dd73658894f01e660fe0c1c83e0bda7d6edf561d8f623d4",
+      "license": "OFL-1.1",
+      "source": "downloader --with-fonts (liberation)"
+    },
+    {
+      "path": "layout_heron.onnx",
+      "size": 172208540,
+      "sha256": "4f6125ab049d2844c85f13f3d9db527c6aeee88e5da2cf15e08379d456ad55d2",
+      "license": "Apache-2.0",
+      "source": "models.json artifact layout_heron"
+    },
+    {
+      "path": "layout_heron_int8.onnx",
+      "size": 68695321,
+      "sha256": "387be1f67bd58ec7fc575c53966492890d91af0810866bb383af45a18cc66161",
+      "license": "Apache-2.0",
+      "source": "models.json artifact layout_heron_int8"
+    },
+    {
+      "path": "models.json",
+      "size": 54178,
+      "sha256": "dd0cf4f18ef68c2f178c8a915b5f419bfcd6be99ac1b94058197fbef7463f571",
+      "license": "LicenseRef-Record",
+      "source": "snapshot attribution record"
+    },
+    {
+      "path": "ocr_det.onnx",
+      "size": 9929594,
+      "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_det_v6"
+    },
+    {
+      "path": "ocr_rec.onnx",
+      "size": 10690752,
+      "sha256": "897a3ededb38fee0dae2c1ccee38241f37df202c9509e3abca02e9217c5ee615",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v3_ch"
+    },
+    {
+      "path": "ocr_rec_en.onnx",
+      "size": 8967018,
+      "sha256": "ef7abd8bd3629ae57ea2c28b425c1bd258a871b93fd2fe7c433946ade9b5d9ea",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v3_en"
+    },
+    {
+      "path": "ocr_rec_v6.onnx",
+      "size": 21234383,
+      "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v6"
+    },
+    {
+      "path": "ocr_rec_v6_dict.txt",
+      "size": 74947,
+      "sha256": "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v6"
+    },
+    {
+      "path": "ocr_textline_ori.onnx",
+      "size": 1018508,
+      "sha256": "54379ae5174d026780215fc748a7f31910dee36818e63d49e17dc598ecc82df7",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_textline_ori"
+    },
+    {
+      "path": "picture_classifier.onnx",
+      "size": 16940439,
+      "sha256": "27ffc48c27ae4e12c99b6f6de0dd730005245e47b70dd0c1339e62cbac3ec4c0",
+      "license": "MIT",
+      "source": "models.json artifact picture_classifier"
+    },
+    {
+      "path": "ppocr_keys_v1.txt",
+      "size": 26250,
+      "sha256": "a1c84d9bdb9ab29043c58896224d32941783eb821629618416dcb08f12886492",
+      "license": "Apache-2.0",
+      "source": "models.json artifact ocr_rec_v3_ch"
+    },
+    {
+      "path": "tableformer/bbox.onnx",
+      "size": 52234,
+      "sha256": "a3cd88ae198bd8ae3338fbb89cf2f054474c964ae5001611727db7240eaf1125",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_bbox"
+    },
+    {
+      "path": "tableformer/bbox.onnx.data",
+      "size": 39618560,
+      "sha256": "e936773730de30a2d10528f69e064fd9fd222259aa65078c421f3186b5b7e36a",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_bbox"
+    },
+    {
+      "path": "tableformer/decoder.onnx",
+      "size": 427022,
+      "sha256": "6d375047368e0374dff7cb60bfda4df2cc459f05ec091b6223ec082b8155fd53",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder"
+    },
+    {
+      "path": "tableformer/decoder.onnx.data",
+      "size": 77832192,
+      "sha256": "e72d3dff7a2cf4b6f490facb8518dc134ab715e483e8cdbd7e914fd5f19c20bd",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder"
+    },
+    {
+      "path": "tableformer/decoder_int8.onnx",
+      "size": 49877279,
+      "sha256": "833a5d156d9ab7ab30230e2d827d5030a51092f59015d0a337b222bb47a6b267",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder_int8"
+    },
+    {
+      "path": "tableformer/decoder_kv.onnx",
+      "size": 350250,
+      "sha256": "c87f0ff1c314179921c0332bbee6bb1207535643a132a4a9dc4905d3a3f573a5",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder_kv"
+    },
+    {
+      "path": "tableformer/decoder_kv.onnx.data",
+      "size": 115580928,
+      "sha256": "e71523a8b7603f983088b04c9d5cb4203be117e4a0e5950028ae46a9e98103eb",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder_kv"
+    },
+    {
+      "path": "tableformer/decoder_kv_layers.onnx",
+      "size": 248935,
+      "sha256": "59846d2639dff5d18c2d356c77f629465d9dde8c63ab48d39a92d32609e94a99",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_decoder_kv"
+    },
+    {
+      "path": "tableformer/encoder.onnx",
+      "size": 107827334,
+      "sha256": "6042884931d4a5b0c651676e53d7b40d6658fbc3d0c197ed5bf37386ff8aa96b",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_encoder"
+    },
+    {
+      "path": "tableformer/encoder_fp16.onnx",
+      "size": 54040666,
+      "sha256": "3fb23e039b635ad34ac8a8984d9521e6bb596bd8bac2be1ce16b02deb4fb52d8",
+      "license": "CDLA-Permissive-2.0 AND Apache-2.0",
+      "source": "models.json artifact tableformer_encoder_fp16"
+    }
+  ]
+}

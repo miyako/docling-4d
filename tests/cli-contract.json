@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "cases": [
+    {"args": ["--version"], "exitCode": 0, "stdout": {"protocol": 1, "version": "$VERSION"}, "stderr": ""},
+    {"args": [], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected --version, --capabilities or --request <request-file>"}}},
+    {"args": ["--raw-args", "--fetch-images"], "exitCode": 2, "stdout": "", "stderr": {"protocol": 1, "error": {"code": "invalid_arguments", "message": "expected --version, --capabilities or --request <request-file>"}}},
+    {"args": ["--request", "missing request.json"], "exitCode": 2, "stdout": "", "stderrPattern": "\\{\"protocol\":1,\"error\":\\{\"code\":\"invalid_request\",\"message\":\"cannot read the request file: [^\"]*\",\"details\":\\{\"path\":\"missing request.json\"\\}\\}\\}\\n"},
+    {"args": ["--request", "$REQUEST"], "exitCode": 2, "stdout": "",
+     "request": {"protocol": 1, "operation": "convert", "input": {"kind": "file", "path": "$FIXTURES/notes.md"}, "output": {"format": "json", "path": "$WORK/out.json"}, "options": {"strict": true}},
+     "stderr": {"protocol": 1, "error": {"code": "invalid_options", "message": "options.strict: is only valid with output format md", "details": {"field": "options.strict", "value": true}}}},
+    {"stage": "component", "args": ["--capabilities"], "exitCode": 0, "stderr": "",
+     "stdoutPattern": "\\{\"protocol\":1,\"value\":\\{\"componentVersion\":\"$VERSION\",\"upstreamVersion\":\"2\\.94\\.2\",\"upstreamFeatures\":\\[\"chunking\",\"mcp\",\"heif\"\\],\"inputFormats\":\\[[^\\]]*\"pdf\"[^\\]]*\\],\"excludedInputFormats\":\\[\"avi\",\"mkv\",\"mov\",\"mp4\",\"mpeg\",\"mpg\",\"sdc\",\"webm\",\"zip\"\\],\"outputFormats\":\\[\"md\",\"json\",\"chunks\",\"dclx\"\\],\"features\":\\{\"cpu\":true,\"ocr\":true,\"chunking\":true,\"audio\":true,\"batch\":true\\},\"resources\":\\{\"engine\":true,\"models\":\\{\"snapshot\":\"models-v1-4bf6ab59c6bf\",\"complete\":true,\"missing\":\\[\\]\\},\"tokenizer\":true,\"onnxRuntime\":\\{\"required\":(true|false),\"present\":(true|false)\\}\\},\"platform\":\\{[^}]*\\}\\}\\}\\n"},
+    {"stage": "component", "args": ["--request", "$REQUEST"], "exitCode": 0,
+     "request": {"protocol": 1, "operation": "convert", "input": {"kind": "file", "path": "$FIXTURES/table.pdf"}, "output": {"format": "md", "path": "$WORK/table.md"}},
+     "stdout": {"protocol": 1, "value": {"format": "md", "outputPath": "$WORK/table.md", "upstreamVersion": "2.94.2"}},
+     "stderrPattern": "(?s).*ok: .*table\\.pdf -> .*table\\.md.*\\n"},
+    {"stage": "component", "args": ["--request", "$REQUEST"], "exitCode": 0,
+     "request": {"protocol": 1, "operation": "convert", "input": {"kind": "file", "path": "$FIXTURES/headers.docx"}, "output": {"format": "chunks", "path": "$WORK/headers.chunks.json"}, "options": {"chunker": "hybrid"}},
+     "stdout": {"protocol": 1, "value": {"format": "chunks", "outputPath": "$WORK/headers.chunks.json", "upstreamVersion": "2.94.2"}},
+     "stderrPattern": "(?s).*ok: .*\\n"},
+    {"stage": "component", "args": ["--request", "$REQUEST"], "exitCode": 1, "stdout": "",
+     "request": {"protocol": 1, "operation": "convert", "input": {"kind": "file", "path": "$FIXTURES/corrupt.pdf"}, "output": {"format": "md", "path": "$WORK/corrupt.md"}},
+     "stderrPattern": "\\{\"protocol\":1,\"error\":\\{\"code\":\"conversion_failed\",\"message\":\"Docling conversion failed\",\"details\":\\{\"upstreamExitCode\":1,\"upstreamStderr\":\".*not a readable PDF.*\",\"upstreamStdout\":\"\"\\}\\}\\}\\n"}
+  ]
+}

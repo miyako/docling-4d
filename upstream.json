@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "docling_rs": {
+    "repository": "https://github.com/docling-project/docling.rs",
+    "tag": "v2.94.2",
+    "commit": "cf57df5ad9855ccbdf16fb08dd0c59858282c712",
+    "version": "2.94.2",
+    "submodule": "upstream/docling.rs",
+    "cargo_package": "docling-cli",
+    "cargo_features": [
+      "chunking"
+    ],
+    "intel_macos_extra_features": [
+      "ort-load-dynamic"
+    ],
+    "executable": "docling-rs"
+  },
+  "models": {
+    "snapshot": "models-v1-4bf6ab59c6bf",
+    "url": "https://github.com/docling-project/docling.rs/releases/download/models-v1-4bf6ab59c6bf",
+    "sha256sums_sha256": "4bf6ab59c6bf29c4ec75e7b2c98069c2befdfec085a26fa2e3c7b5ea5e5003bd",
+    "downloader": "scripts/install/download_dependencies.sh",
+    "downloader_arguments": [
+      "--with-fonts"
+    ]
+  },
+  "onnxruntime": {
+    "execution_provider": "cpu",
+    "intel_macos_library": "libonnxruntime.dylib",
+    "statically_linked": {
+      "version": "1.31.0",
+      "targets": [
+        "macos-arm64",
+        "windows-x64"
+      ],
+      "how": "ort-sys 2.0.0-rc.15 download-binaries, pinned by the upstream Cargo.lock",
+      "upstream_commit": "402979ac1bef89dcd55add41eaa7277c407599eb",
+      "notices": {
+        "source": "Microsoft's official onnxruntime 1.31.0 wheel on PyPI (the GitHub repository was removed); the notices describe the 1.31.0 source tree that the ort-sys prebuilt is built from",
+        "wheel": "https://files.pythonhosted.org/packages/6c/44/1e9e762b95b7da0a8424913a1ed7c38cdaf88624a3c41ddba24ebac88bc9/onnxruntime-1.31.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "wheel_sha256": "5e129d6c56abd53e659cb70f00a108d6824086470ff99c2e47a82e5786563db3",
+        "files": {
+          "onnxruntime-1.31.0-LICENSE.txt": {
+            "member": "onnxruntime/LICENSE",
+            "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+          },
+          "onnxruntime-1.31.0-ThirdPartyNotices.txt": {
+            "member": "onnxruntime/ThirdPartyNotices.txt",
+            "sha256": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3"
+          }
+        }
+      }
+    },
+    "intel_macos": {
+      "version": "1.29.0",
+      "origin": "vendored",
+      "repository": "https://github.com/miyako/onnx-genai",
+      "commit": "964c4ac6aef691a655564a22c19ed53b3dcb42dd",
+      "directory": "onnxruntime/1.29.0",
+      "library": "libonnxruntime.dylib",
+      "files": {
+        "libonnxruntime.dylib": "3e9d5b13b189fef5178872df481f8719206e61027b20a21f3d784ae792c31a8b",
+        "LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+        "ThirdPartyNotices.txt": "53d3fa5821ac016ac24dd35775c996efec86e2ae0841e9a3a5e146c0ae916845",
+        "BUILD_INFO.json": "fe727e916c83a80f7fd5c8076135b98cfffbbc237405102f6f748d5aadcb739e"
+      },
+      "x86_64_sha256": "34ef6c4c966ffe0bb176393cd75850ab1a0ffb198e74e30f096ba04e21e29b5b",
+      "reason": "github.com/microsoft/onnxruntime was removed around 2026-11-17, so 1.31.0 can no longer be built from official source"
+    }
+  },
+  "macos_deployment_target": "13.4"
+}
