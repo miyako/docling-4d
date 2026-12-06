@@ -32,7 +32,7 @@ anything is launched.
 | `cancel(jobId : Text) : Boolean` | | `True` when a known queued or running job was cancelled. |
 | `jobs() : Collection` | | This instance's jobs: `{jobId; status; createdAt; startedAt?; finishedAt?}`. |
 | `terminate(waitMs : Integer) : Object` | | Stops every job of every instance in the process. Works on a **fresh** instance, for example in `On Exit`. Waits at most `waitMs` (default 15000). Succeeds when nothing is running. |
-| `version() : Object` | | `value` = `{"protocol":1,"version":"0.1.0"}`, the adapter/component version. |
+| `version() : Object` | | `value` = `{"protocol":1,"version":"0.1.1"}`, the adapter/component version. |
 | `capabilities() : Object` | | `value` holds `componentVersion`, `upstreamVersion`, `inputFormats`, `excludedInputFormats`, `outputFormats`, `features`, `resources` (engine, model snapshot completeness, tokenizer, ONNX Runtime) and `platform`. It neither converts nor downloads anything. |
 
 Every source passed as a Text is treated as content (`convertText`), never as a
