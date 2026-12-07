@@ -608,10 +608,10 @@ closed rather than bypassing protection.
 
 #### Enforced generated contract and bounded configuration
 
-The checked-in `ci.yml` (**CI**), `bump-version.yml` (**Bump version**) and
-`build.yml` (**Build**) are the three canonical workflows inherited by
-destination repositories. There is no additional workflow generator.
-Before initialization or local workflow tests:
+The checked-in `ci.yml` (**CI**), `bump-version.yml` (**Bump version**),
+`build.yml` (**Build**) and `icons.yml` (**Icons**) are the four canonical
+workflows inherited by destination repositories. There is no additional workflow
+generator. Before initialization or local workflow tests:
 
 ```sh
 python3 -m pip install -r tooling/requirements-workflow.txt
@@ -719,7 +719,9 @@ inspection path is unsigned; release signing follows `release-policy.json` as
 documented below.
 
 Keep exactly `.github/workflows/ci.yml` (**CI**), `bump-version.yml`
-(**Bump version**) and `build.yml` (**Build**). CI remains nonpublishing.
+(**Bump version**), `build.yml` (**Build**) and `icons.yml` (**Icons**). CI
+remains nonpublishing, and the Icons workflow only regenerates and commits the
+derived icon copies when `assets/logo.png` changes.
 **Actions → Bump version → Run workflow** accepts **mode** patch/minor/major,
 default patch. Explicitly select the branch to receive the source-only version
 commit; it is not restricted to main. `scripts/release_source.py bump` validates
@@ -883,13 +885,16 @@ cross-build or optional skipped workflow as passed.
 
 ## 8. Icons, licensing and optional signing
 
-The logo artwork lives in `assets/logo.png` and `assets/logo.svg`; replace both
-together. `logo.png` is a real 1024x1024 8-bit RGBA PNG (ancillary chunks such as
-`sRGB`/`eXIf` are allowed) and `logo.svg` is a 64x64 SVG with one `<image>` whose
-data URI is the byte-identical PNG: **PNG-in-SVG**, not the reverse. Never rename
-SVG to PNG. `scripts/generate_icons.py` validates both and copies them into the
-component's `Resources/`; `ci_config.py assemble` runs the same copy during the
-build, and `--check` fails CI when the committed Resources copies are stale.
+The logo artwork's source of truth is `assets/logo.png`; `assets/logo.svg` and
+the component `Resources/` copies are derived from it. `logo.png` is a real
+1024x1024 8-bit RGBA PNG (ancillary chunks such as `sRGB`/`eXIf` are allowed) and
+`logo.svg` is a 64x64 SVG with one `<image>` whose data URI is the byte-identical
+PNG: **PNG-in-SVG**, not the reverse. Never rename SVG to PNG.
+`scripts/generate_icons.py` derives the SVG and copies both into the component's
+`Resources/`; `ci_config.py assemble` runs the same copy during the build. A push
+that changes `assets/logo.png` triggers the **Icons** workflow, which regenerates
+the derived copies and commits them back to the pushed branch. `--check` only
+verifies, without writing, that the committed copies already match the PNG.
 `package_component.py` refuses to package a component without both icons:
 4D's Dependency manager and the 4D Corner list display `Resources/logo.svg`
 (preferred) or `logo.png`. The checks validate the format, not the artwork, so
