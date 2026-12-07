@@ -117,7 +117,7 @@ Success goes to stdout and failure to stderr.
 
 | Command | Exit / stdout / stderr |
 |---|---|
-| `docling --version` | 0 / `{"protocol":1,"version":"0.1.7"}` + LF / empty |
+| `docling --version` | 0 / `{"protocol":1,"version":"0.1.8"}` + LF / empty |
 | `docling --capabilities` | 0 / `{"protocol":1,"value":{...}}` + LF / empty |
 | `docling --request <file>` | 0 / `{"protocol":1,"value":{"format":…,"outputPath":…}}` + LF / engine diagnostics |
 | invalid request or option | 2 / empty / `{"protocol":1,"error":{"code":…,"message":…,"details":{"field":…,"value":…}}}` |
