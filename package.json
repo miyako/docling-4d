@@ -1,6 +1,6 @@
 {
   "name": "docling-4d",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "Wrap docling.rs document conversion with typed 4D inputs/outputs, chunking, and synchronous plus callback-based asynchronous APIs",
   "license": "MIT",
