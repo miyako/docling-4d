@@ -886,10 +886,10 @@ cross-build or optional skipped workflow as passed.
 ## 8. Icons, licensing and optional signing
 
 The logo artwork's source of truth is `assets/logo.png`; `assets/logo.svg` and
-the component `Resources/` copies are derived from it. `logo.png` is a real
-1024x1024 8-bit RGBA PNG (ancillary chunks such as `sRGB`/`eXIf` are allowed) and
-`logo.svg` is a 64x64 SVG with one `<image>` whose data URI is the byte-identical
-PNG: **PNG-in-SVG**, not the reverse. Never rename SVG to PNG.
+the component `Resources/` copies are derived from it. `logo.png` must be a
+structurally valid PNG; dimensions, bit depth, color type and interlacing are not
+fixed. `logo.svg` is a 64x64 SVG with one `<image>` whose data URI is the
+byte-identical PNG: **PNG-in-SVG**, not the reverse. Never rename SVG to PNG.
 `scripts/generate_icons.py` derives the SVG and copies both into the component's
 `Resources/`; `ci_config.py assemble` runs the same copy during the build. A push
 that changes `assets/logo.png` triggers the **Icons** workflow, which regenerates

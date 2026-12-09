@@ -18,12 +18,58 @@ SVG_HEADER = (
 SVG_FOOTER = '" y="0"/>\n\n</svg>\n'
 
 
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_BIT_DEPTHS = {
+    0: {1, 2, 4, 8, 16},
+    2: {8, 16},
+    3: {1, 2, 4, 8},
+    4: {8, 16},
+    6: {8, 16},
+}
+PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+PNG_INTERLACE_PASSES = (
+    (0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+    (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2),
+)
+
+
+def png_scanline_sizes(width, height, bit_depth, color_type, interlace):
+    """Yield packed pixel bytes for each PNG scanline, including interlaced passes."""
+    channels = PNG_CHANNELS[color_type]
+
+    def row_bytes(pixels):
+        return (pixels * channels * bit_depth + 7) // 8
+
+    if interlace == 0:
+        size = row_bytes(width)
+        for _ in range(height):
+            yield size
+        return
+    for x0, y0, dx, dy in PNG_INTERLACE_PASSES:
+        pass_width = (width - x0 + dx - 1) // dx if width > x0 else 0
+        pass_height = (height - y0 + dy - 1) // dy if height > y0 else 0
+        if pass_width and pass_height:
+            size = row_bytes(pass_width)
+            for _ in range(pass_height):
+                yield size
+
+
+def png_decoded_size(width, height, bit_depth, color_type, interlace):
+    """Return the expected inflated scanline payload size for a PNG IHDR."""
+    return sum(size + 1 for size in png_scanline_sizes(
+        width, height, bit_depth, color_type, interlace))
+
+
 def validate_png(png):
-    """Require a well-formed 1024x1024 8-bit RGBA PNG; ancillary chunks are allowed."""
-    if png[:8] != b"\x89PNG\r\n\x1a\n":
+    """Require a structurally valid PNG; dimensions and color type may vary."""
+    if not png.startswith(PNG_SIGNATURE):
         raise ValueError("logo.png is not a PNG")
-    position = 8
+    position = len(PNG_SIGNATURE)
     kinds = []
+    ihdr = None
+    saw_idat = False
+    idat_closed = False
+    idat = bytearray()
     while position < len(png):
         if position + 12 > len(png):
             raise ValueError("logo.png is truncated")
@@ -35,12 +81,50 @@ def validate_png(png):
         checksum = struct.unpack(">I", png[position + 8 + length:position + 12 + length])[0]
         if checksum != zlib.crc32(kind + payload) & 0xffffffff:
             raise ValueError("logo.png has a corrupt " + kind.decode("latin-1") + " chunk")
-        if not kinds and kind == b"IHDR" and struct.unpack(">IIBBBBB", payload) != (1024, 1024, 8, 6, 0, 0, 0):
-            raise ValueError("logo.png must be 1024x1024 8-bit RGBA")
+        if not kinds:
+            if kind != b"IHDR" or length != 13:
+                raise ValueError("logo.png must start with a 13-byte IHDR")
+            width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack(
+                ">IIBBBBB", payload)
+            if (width == 0 or height == 0 or width > 0x7FFFFFFF or height > 0x7FFFFFFF
+                    or bit_depth not in PNG_BIT_DEPTHS.get(color_type, set())
+                    or compression != 0 or filter_method != 0 or interlace not in (0, 1)):
+                raise ValueError("logo.png has an unsupported IHDR")
+            ihdr = (width, height, bit_depth, color_type, interlace)
+        elif kind == b"IHDR":
+            raise ValueError("logo.png has a duplicate IHDR")
+        if kind == b"IDAT":
+            if idat_closed:
+                raise ValueError("logo.png has non-consecutive IDAT chunks")
+            saw_idat = True
+            idat.extend(payload)
+        elif saw_idat:
+            idat_closed = True
+        if kind == b"IEND":
+            if length != 0:
+                raise ValueError("logo.png has a non-empty IEND chunk")
         kinds.append(kind)
         position += length + 12
-    if not kinds or kinds[0] != b"IHDR" or kinds[-1] != b"IEND" or b"IDAT" not in kinds:
-        raise ValueError("logo.png must start with IHDR, contain IDAT and end with IEND")
+    if (not kinds or ihdr is None or b"IDAT" not in kinds or kinds[-1] != b"IEND"
+            or kinds.count(b"IEND") != 1):
+        raise ValueError("logo.png must contain IHDR, IDAT and end with one IEND")
+    try:
+        decoder = zlib.decompressobj()
+        decoded = decoder.decompress(bytes(idat))
+        decoded += decoder.flush()
+        if not decoder.eof or decoder.unused_data:
+            raise ValueError("incomplete or trailing IDAT data")
+    except zlib.error as error:
+        raise ValueError("logo.png has corrupt IDAT data") from error
+    width, height, bit_depth, color_type, interlace = ihdr
+    expected = png_decoded_size(width, height, bit_depth, color_type, interlace)
+    if len(decoded) != expected:
+        raise ValueError("logo.png image data does not match IHDR")
+    offset = 0
+    for row_size in png_scanline_sizes(width, height, bit_depth, color_type, interlace):
+        if decoded[offset] > 4:
+            raise ValueError("logo.png has an invalid scanline filter")
+        offset += row_size + 1
 
 
 def render_svg(png):
