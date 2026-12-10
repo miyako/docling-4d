@@ -56,10 +56,18 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
           name: cli-windows-x64
           path: build/windows-x64
+      - name: Verify and preserve native Windows build provenance
+        run: python scripts/windows_signing_provenance.py snapshot
       - name: Log in to Azure
         uses: azure/login@v3
         with:
@@ -78,6 +86,8 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
+      - name: Verify signed Windows binaries and bind their provenance
+        run: python scripts/windows_signing_provenance.py finalize
       - uses: actions/upload-artifact@v4
         with:
           name: cli-windows-x64-signed

@@ -219,6 +219,11 @@ class WorkflowTests(unittest.TestCase):
             lambda d: d["jobs"]["sign-windows"].update({"runs-on": "ubuntu-24.04"}),
             lambda d: d["jobs"]["sign-windows"].update(needs=["preflight"]),
             lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
+                           if "windows_signing_provenance.py snapshot" in s.get("run", "")).update({"if": "false"}),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
+                           if "windows_signing_provenance.py finalize" in s.get("run", "")).update({"if": "false"}),
+            lambda d: d["jobs"]["sign-windows"]["steps"].reverse(),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
                            if s.get("uses") == "azure/login@v3")["with"].update(
                 **{"client-id": "${{ secrets.AZURE_OTHER }}"}),
             lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
