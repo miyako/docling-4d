@@ -174,11 +174,8 @@ class IconTests(unittest.TestCase):
         generate_icons.validate_png(png)
         width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack(
             ">IIBBBBB", png[16:29])
-        self.assertGreater(width, 0)
-        self.assertGreater(height, 0)
-        self.assertIn(bit_depth, generate_icons.PNG_BIT_DEPTHS[color_type])
-        self.assertEqual((compression, filter_method), (0, 0))
-        self.assertIn(interlace, (0, 1))
+        self.assertEqual((width, height, bit_depth, color_type, compression, filter_method, interlace),
+                         (512, 512, 8, 6, 0, 0, 0))
         position = 8
         compressed = b""
         kinds = []

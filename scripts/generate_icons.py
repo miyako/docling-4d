@@ -86,10 +86,8 @@ def validate_png(png):
                 raise ValueError("logo.png must start with a 13-byte IHDR")
             width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack(
                 ">IIBBBBB", payload)
-            if (width == 0 or height == 0 or width > 0x7FFFFFFF or height > 0x7FFFFFFF
-                    or bit_depth not in PNG_BIT_DEPTHS.get(color_type, set())
-                    or compression != 0 or filter_method != 0 or interlace not in (0, 1)):
-                raise ValueError("logo.png has an unsupported IHDR")
+            if (width, height, bit_depth, color_type, compression, filter_method, interlace) != (512, 512, 8, 6, 0, 0, 0):
+                raise ValueError("logo.png must be a non-interlaced 512x512 8-bit RGBA PNG")
             ihdr = (width, height, bit_depth, color_type, interlace)
         elif kind == b"IHDR":
             raise ValueError("logo.png has a duplicate IHDR")
