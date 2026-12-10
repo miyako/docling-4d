@@ -82,9 +82,11 @@ def compare_signed(unsigned, signed):
 def verify_signature(path):
     env = dict(os.environ, SIGNED_FILE=str(path))
     subprocess.run(
-        ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-         "$s = Get-AuthenticodeSignature -LiteralPath $env:SIGNED_FILE; "
-         "if ($s.Status -ne 'Valid') { Write-Error ('Invalid Authenticode signature: ' + $s.Status); exit 1 }"],
+        ["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+         "$ErrorActionPreference = 'Stop'; "
+         "Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1') -ErrorAction Stop; "
+         "$s = Get-AuthenticodeSignature -LiteralPath $env:SIGNED_FILE -ErrorAction Stop; "
+         "if ($s.Status -ne 'Valid') { throw ('Invalid Authenticode signature: ' + $s.Status) }"],
         env=env, check=True, timeout=60)
 
 
