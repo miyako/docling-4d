@@ -1,14 +1,11 @@
 name: Build
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: publish
   cancel-in-progress: false
-
 jobs:
   preflight:
     runs-on: ubuntu-24.04
@@ -46,17 +43,18 @@ jobs:
       - name: Resolve version signing policy without accessing secrets
         id: signing_policy
         run: python scripts/sign_release.py policy --root .
-
   native:
     needs: preflight
     uses: ./.github/workflows/ci.yml
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       release_call: true
-
   compile:
     needs: [preflight, native]
     runs-on: macos-15
+    permissions:
+      contents: read
+      id-token: write
     env:
       FOURD_ENABLED: ${{ vars.FOURD_ENABLED }}
       TOOL4D_URL: ${{ vars.TOOL4D_URL }}
@@ -89,6 +87,24 @@ jobs:
         run: python scripts/models.py fetch --dest build/models
       - name: Download SHA-256-verified tool4D
         run: python scripts/ci_config.py download-tool4d
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the exe
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://jpe.codesigning.azure.net/
+          signing-account-name: fourD-japan
+          certificate-profile-name: fourD-public
+          files-folder: ${{ github.workspace }}/build/windows-x64
+          files-folder-filter: exe,dll
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Build and accept unsigned component without Apple secrets
         if: needs.preflight.outputs.apple_signing == 'false'
         run: >-
@@ -132,7 +148,6 @@ jobs:
             build/host-status.json
           if-no-files-found: warn
           retention-days: 30
-
   publish:
     needs: [preflight, compile]
     runs-on: ubuntu-24.04
@@ -162,22 +177,3 @@ jobs:
           if [ "$APPLE_SIGNING" = "true" ]; then signing+=(--require-apple-signing); fi
           python scripts/release_assets.py --repository "$GH_REPO" --tag "$RELEASE_TAG" \
             --sha "$RELEASE_SHA" "${signing[@]}" --create-tag --publish
-      - name: Log in to azure
-        uses: azure/login@v3
-        with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-  
-      - name: Sign the exe
-        uses: azure/artifact-signing-action@v2
-        with:
-          endpoint: https://jpe.codesigning.azure.net/
-          signing-account-name: fourD-japan
-          certificate-profile-name: fourD-public
-          files-folder: ${{ github.workspace }}\build\windows
-          files-folder-filter: exe,dll
-          files-folder-recurse: true
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
