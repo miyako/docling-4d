@@ -322,6 +322,17 @@ def validate(root=ROOT):
         require(step.get("env", {}) == ({key: "${{ secrets." + key + " }}" for key in SECRETS}
                                        if enabled == "true" else {}), "signing secret contract changed")
     sign_job = build["jobs"]["sign-windows"]
+    sign_steps = sign_job["steps"]
+    checkouts = [i for i, step in enumerate(sign_steps) if step.get("uses") == "actions/checkout@v4"]
+    downloads_windows = [i for i, step in enumerate(sign_steps)
+                         if step.get("uses") == "actions/download-artifact@v4"
+                         and step.get("with") == {"name": "cli-windows-x64", "path": "build/windows-x64"}]
+    snapshot = command(sign_job, "windows_signing_provenance.py snapshot")
+    finalize = command(sign_job, "windows_signing_provenance.py finalize")
+    invocation(snapshot[1], "python scripts/windows_signing_provenance.py snapshot", "Windows snapshot")
+    invocation(finalize[1], "python scripts/windows_signing_provenance.py finalize", "Windows finalization")
+    require(len(checkouts) == len(downloads_windows) == 1
+            and "if" not in sign_steps[checkouts[0]], "Windows signing requires immutable checkout and native artifact")
     azure_login = [step for step in sign_job["steps"] if step.get("uses") == "azure/login@v3"]
     require(len(azure_login) == 1, "sign-windows requires exactly one Azure login")
     require(azure_login[0].get("with") == AZURE_LOGIN_WITH, "Azure login secret contract changed")
@@ -330,6 +341,8 @@ def validate(root=ROOT):
     require(len(azure_signing) == 1
             and azure_signing[0].get("with") == AZURE_SIGNING_WITH,
             "Windows artifact signing contract changed")
+    require("if" not in azure_signing[0] and "if" not in azure_login[0],
+            "Windows signing cannot be skipped")
     require(not any(step.get("uses", "").startswith("azure/")
                     for step in compile_job["steps"]),
             "Azure signing belongs only to the Windows signing job")
@@ -337,6 +350,12 @@ def validate(root=ROOT):
                     if step.get("uses") == "actions/upload-artifact@v4"}
     require(sign_uploads == {"cli-windows-x64-signed"},
             "the signing job must publish the signed Windows CLI artifact")
+    upload = next(i for i, step in enumerate(sign_steps) if step.get("uses") == "actions/upload-artifact@v4")
+    require(sign_steps[upload].get("with", {}).get("path") == "build/windows-x64"
+            and "if" not in sign_steps[upload]
+            and checkouts[0] < downloads_windows[0] < snapshot[0] < sign_steps.index(azure_login[0])
+            < sign_steps.index(azure_signing[0]) < finalize[0] < upload,
+            "Windows signing must verify native inputs before signing and verify outputs before upload")
     downloads = {step["with"].get("name") for step in compile_job["steps"]
                  if step.get("uses") == "actions/download-artifact@v4"}
     require(downloads == {"cli-macos-x64", "cli-macos-arm64", "cli-windows-x64-signed"},
@@ -422,7 +441,7 @@ def validate(root=ROOT):
                 "install pinned parser before contract validation")
     for helper in ("workflow_contract.py", "bump_release.py", "release_source.py", "ci_config.py", "build_cli.py",
                    "accept_hosted.py", "sign_release.py", "release_assets.py", "release_ref.py",
-                   "generate_icons.py", "set-release-secrets.sh"):
+                   "generate_icons.py", "set-release-secrets.sh", "windows_signing_provenance.py"):
         regular(root, "scripts/" + helper)
     if (root / "release-policy.json").exists():
         regular(root, "release-policy.json")

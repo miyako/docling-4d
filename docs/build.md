@@ -169,5 +169,10 @@ CI fails when this file is stale (`licenses.py check`).
   hosted tool4d acceptance when `FOURD_ENABLED=true`.
 
 `build.yml` reuses `ci.yml` and fetches the models again in its compile job.
+Before Windows signing it verifies and snapshots both native manifests and
+executables. After signing, it validates Authenticode and requires the signed
+images to differ only in PE signature fields and appended certificate data.
+The manifests retain the tested unsigned hashes and bind the signed hashes;
+native execution evidence applies to the unsigned builds.
 It publishes only after compiled-host acceptance, and only when someone with
 access dispatches it on main.
