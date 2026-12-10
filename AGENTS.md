@@ -994,9 +994,11 @@ YAML, logs, package metadata or a PR.
 | `AZURE_TENANT_ID` | Directory (tenant) ID containing that app registration. |
 | `AZURE_SUBSCRIPTION_ID` | Azure subscription ID containing the Artifact Signing account (`fourD-japan`). |
 
-The three `AZURE_*` secrets are required by every Build: the compile job signs
-the Windows `exe`/`dll` binaries through `azure/login` +
-`azure/artifact-signing-action` before component packaging. They are unrelated
+The three `AZURE_*` secrets are required by every Build: the `sign-windows`
+job (Windows runner, `id-token: write`) signs the Windows `exe`/`dll`
+binaries through `azure/login` + `azure/artifact-signing-action` and
+publishes `cli-windows-x64-signed`, which the macOS `compile` job packages.
+They are unrelated
 to `release-policy.json`, which governs only Apple signing.
 
 Keep public compiler pins/hosted opt-in under package metadata and Actions
@@ -1009,7 +1011,7 @@ Inspect the **actual destination workflow** before recommending secrets.
 This template's [Build workflow](.github/workflows/build.yml) passes the
 seven Apple names above only to its `apple_signing == 'true'` step (six
 required, the identity pin optional), and the three `AZURE_*` names only to
-its `azure/login` step in the compile job, which runs on every Build;
+its `azure/login` step in the `sign-windows` job, which runs on every Build;
 its
 [CI workflow](.github/workflows/ci.yml),
 [Bump version workflow](.github/workflows/bump-version.yml) and unsigned releases need none.

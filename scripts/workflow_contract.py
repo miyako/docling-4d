@@ -208,7 +208,9 @@ def validate(root=ROOT):
     expected_jobs = {
         "ci": {"configuration": None, "native": "configuration", "assembly": ["configuration", "native"]},
         "bump-version": {"bump": None},
-        "build": {"preflight": None, "native": "preflight", "compile": ["preflight", "native"],
+        "build": {"preflight": None, "native": "preflight",
+                  "sign-windows": ["preflight", "native"],
+                  "compile": ["preflight", "native", "sign-windows"],
                   "publish": ["preflight", "compile"]},
         "icons": {"regenerate": None},
     }
@@ -229,7 +231,8 @@ def validate(root=ROOT):
             require(job.get("needs") == expected_jobs[name][job_name], "missing mandatory job dependency")
             permissions = ({"contents": "write"} if (name, job_name) in {
                 ("bump-version", "bump"), ("build", "publish"), ("icons", "regenerate")}
-                else {"contents": "read", "id-token": "write"} if (name, job_name) == ("build", "compile")
+                else {"contents": "read", "id-token": "write"} if (name, job_name) == ("build", "sign-windows")
+                else {"contents": "read"} if (name, job_name) == ("build", "compile")
                 else None)
             require(job.get("permissions") == permissions, "unexpected job write permission")
             require(name == "ci" or "if" not in job, "release jobs cannot bypass acceptance")
@@ -318,14 +321,26 @@ def validate(root=ROOT):
         invocation(step, expected, "final package acceptance")
         require(step.get("env", {}) == ({key: "${{ secrets." + key + " }}" for key in SECRETS}
                                        if enabled == "true" else {}), "signing secret contract changed")
-    azure_login = [step for step in compile_job["steps"] if step.get("uses") == "azure/login@v3"]
-    require(len(azure_login) == 1, "compile requires exactly one Azure login")
+    sign_job = build["jobs"]["sign-windows"]
+    azure_login = [step for step in sign_job["steps"] if step.get("uses") == "azure/login@v3"]
+    require(len(azure_login) == 1, "sign-windows requires exactly one Azure login")
     require(azure_login[0].get("with") == AZURE_LOGIN_WITH, "Azure login secret contract changed")
-    azure_signing = [step for step in compile_job["steps"]
+    azure_signing = [step for step in sign_job["steps"]
                      if step.get("uses") == "azure/artifact-signing-action@v2"]
     require(len(azure_signing) == 1
             and azure_signing[0].get("with") == AZURE_SIGNING_WITH,
             "Windows artifact signing contract changed")
+    require(not any(step.get("uses", "").startswith("azure/")
+                    for step in compile_job["steps"]),
+            "Azure signing belongs only to the Windows signing job")
+    sign_uploads = {step["with"]["name"] for step in sign_job["steps"]
+                    if step.get("uses") == "actions/upload-artifact@v4"}
+    require(sign_uploads == {"cli-windows-x64-signed"},
+            "the signing job must publish the signed Windows CLI artifact")
+    downloads = {step["with"].get("name") for step in compile_job["steps"]
+                 if step.get("uses") == "actions/download-artifact@v4"}
+    require(downloads == {"cli-macos-x64", "cli-macos-arm64", "cli-windows-x64-signed"},
+            "compile must package the signed Windows CLI artifact")
     for name, document in documents.items():
         references = re.findall(r"secrets\.([A-Z_]+)", json.dumps(document))
         require(sorted(references) == (sorted(SECRETS | set(AZURE_SECRETS)) if name == "build" else []),
@@ -369,7 +384,8 @@ def validate(root=ROOT):
     for name, jobs in documents.items():
         for job_name, job in jobs["jobs"].items():
             if not (name == "ci" and job_name == "native") and "uses" not in job:
-                expected_runner = "macos-15" if job_name in {"assembly", "compile"} else "ubuntu-24.04"
+                expected_runner = {"assembly": "macos-15", "compile": "macos-15",
+                                   "sign-windows": "windows-latest"}.get(job_name, "ubuntu-24.04")
                 require(job.get("runs-on") == expected_runner, "unsupported runner for the canonical profile")
             for step in job.get("steps", []):
                 if step.get("uses") == "actions/download-artifact@v4":

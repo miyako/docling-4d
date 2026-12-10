@@ -211,22 +211,35 @@ class WorkflowTests(unittest.TestCase):
         path = self.root / ".github/workflows/build.yml"
         original = path.read_text()
         cases = [
-            lambda d: d["jobs"]["compile"].update(permissions={"contents": "read"}),
-            lambda d: d["jobs"]["compile"].update(permissions={
+            lambda d: d["jobs"]["sign-windows"].update(permissions={"contents": "read"}),
+            lambda d: d["jobs"]["sign-windows"].update(permissions={
                 "contents": "read", "id-token": "write", "attestations": "write"}),
-            lambda d: next(s for s in d["jobs"]["compile"]["steps"]
+            lambda d: d["jobs"]["compile"].update(permissions={
+                "contents": "read", "id-token": "write"}),
+            lambda d: d["jobs"]["sign-windows"].update({"runs-on": "ubuntu-24.04"}),
+            lambda d: d["jobs"]["sign-windows"].update(needs=["preflight"]),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
                            if s.get("uses") == "azure/login@v3")["with"].update(
                 **{"client-id": "${{ secrets.AZURE_OTHER }}"}),
-            lambda d: next(s for s in d["jobs"]["compile"]["steps"]
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
                            if s.get("uses") == "azure/artifact-signing-action@v2")["with"].update(
                 **{"files-folder": "${{ github.workspace }}/build/macos-arm64"}),
+            lambda d: d["jobs"]["sign-windows"]["steps"].append(
+                {"uses": "azure/login@v3", "with": {
+                    "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+                    "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"}}),
+            lambda d: d["jobs"]["sign-windows"].update(env={
+                "AZURE_TENANT_ID": "${{ secrets.AZURE_TENANT_ID }}"}),
+            lambda d: next(s for s in d["jobs"]["compile"]["steps"]
+                           if s.get("uses") == "actions/download-artifact@v4"
+                           and s["with"]["name"] == "cli-windows-x64-signed")["with"].update(
+                name="cli-windows-x64"),
             lambda d: d["jobs"]["compile"]["steps"].append(
                 {"uses": "azure/login@v3", "with": {
                     "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
                     "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
                     "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"}}),
-            lambda d: d["jobs"]["compile"]["env"].update(
-                AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}"),
         ]
         for action in cases:
             with self.subTest(action=action):
