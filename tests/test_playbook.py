@@ -60,6 +60,7 @@ class PlaybookTests(unittest.TestCase):
             "APPLE_DEVELOPER_ID_CERTIFICATE", "APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD",
             "KEYCHAIN_PASSWORD", "NOTARYTOOL_APPLE_ID", "NOTARYTOOL_TEAM_ID",
             "NOTARYTOOL_PASSWORD", "CODESIGN_APPLE_ID",
+            "AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID",
         })
         self.assertNotIn("secrets.", (ROOT / ".github/workflows/ci.yml").read_text())
         guide = (ROOT / "AGENTS.md").read_text()

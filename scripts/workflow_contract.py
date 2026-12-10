@@ -13,6 +13,23 @@ SECRETS = {
     "KEYCHAIN_PASSWORD", "NOTARYTOOL_APPLE_ID", "NOTARYTOOL_TEAM_ID",
     "NOTARYTOOL_PASSWORD", "CODESIGN_APPLE_ID",
 }
+AZURE_SECRETS = ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID")
+AZURE_LOGIN_WITH = {
+    "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+    "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}",
+}
+AZURE_SIGNING_WITH = {
+    "endpoint": "https://jpe.codesigning.azure.net/",
+    "signing-account-name": "fourD-japan",
+    "certificate-profile-name": "fourD-public",
+    "files-folder": "${{ github.workspace }}/build/windows-x64",
+    "files-folder-filter": "exe,dll",
+    "files-folder-recurse": True,
+    "file-digest": "SHA256",
+    "timestamp-rfc3161": "http://timestamp.acs.microsoft.com",
+    "timestamp-digest": "SHA256",
+}
 COMMANDS = {
     "workflow_contract.py": "python scripts/workflow_contract.py",
     "generate_icons.py": "python scripts/generate_icons.py",
@@ -211,7 +228,9 @@ def validate(root=ROOT):
         for job_name, job in jobs.items():
             require(job.get("needs") == expected_jobs[name][job_name], "missing mandatory job dependency")
             permissions = ({"contents": "write"} if (name, job_name) in {
-                ("bump-version", "bump"), ("build", "publish"), ("icons", "regenerate")} else None)
+                ("bump-version", "bump"), ("build", "publish"), ("icons", "regenerate")}
+                else {"contents": "read", "id-token": "write"} if (name, job_name) == ("build", "compile")
+                else None)
             require(job.get("permissions") == permissions, "unexpected job write permission")
             require(name == "ci" or "if" not in job, "release jobs cannot bypass acceptance")
             require("continue-on-error" not in job, "job failure bypass prohibited")
@@ -299,17 +318,26 @@ def validate(root=ROOT):
         invocation(step, expected, "final package acceptance")
         require(step.get("env", {}) == ({key: "${{ secrets." + key + " }}" for key in SECRETS}
                                        if enabled == "true" else {}), "signing secret contract changed")
+    azure_login = [step for step in compile_job["steps"] if step.get("uses") == "azure/login@v3"]
+    require(len(azure_login) == 1, "compile requires exactly one Azure login")
+    require(azure_login[0].get("with") == AZURE_LOGIN_WITH, "Azure login secret contract changed")
+    azure_signing = [step for step in compile_job["steps"]
+                     if step.get("uses") == "azure/artifact-signing-action@v2"]
+    require(len(azure_signing) == 1
+            and azure_signing[0].get("with") == AZURE_SIGNING_WITH,
+            "Windows artifact signing contract changed")
     for name, document in documents.items():
         references = re.findall(r"secrets\.([A-Z_]+)", json.dumps(document))
-        require(sorted(references) == (sorted(SECRETS) if name == "build" else []),
-                "secret references outside the signed acceptance step")
+        require(sorted(references) == (sorted(SECRETS | set(AZURE_SECRETS)) if name == "build" else []),
+                "secret references outside the gated signing stages")
+        gated_steps = {id(acceptance[1]), id(azure_login[0])}
         for job in document["jobs"].values():
             for step in job.get("steps", []):
                 text = json.dumps(step)
                 require("set-release-secrets.sh" not in text and "gh secret set" not in text,
                         "credential setup is user-owned")
-                if step is not acceptance[1]:
-                    require("secrets." not in text, "secrets must only reach the gated signing stage")
+                if id(step) not in gated_steps:
+                    require("secrets." not in text, "secrets must only reach the gated signing stages")
     publication = command(build["jobs"]["publish"], "scripts/release_assets.py")[1]
     require("--create-tag --publish" in publication["run"]
             and '"$RELEASE_SHA"' in publication["run"], "verify accepted assets before atomic tag/publication")

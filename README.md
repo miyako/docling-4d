@@ -161,8 +161,10 @@ It is a different, deliberate choice, and this component does not use it.
 
 Use **Actions → Bump version** for a source-only version commit. Use
 **Actions → Build** on main to build, accept and publish. Neither runs without
-explicit authorization. Signing is optional and follows `release-policy.json`.
-The user sets up credentials with `scripts/set-release-secrets.sh`; see
+explicit authorization. Apple signing is optional and follows
+`release-policy.json`; Windows binaries are always signed through Azure
+Artifact Signing. The user sets up credentials with
+`scripts/set-release-secrets.sh`; see
 [AGENTS.md](AGENTS.md#user-owned-credential-setup-and-reuse).
 
 ## Licensing

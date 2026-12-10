@@ -207,6 +207,34 @@ class WorkflowTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     workflow_contract.configuration(self.root)
 
+    def test_azure_signing_contract_mutations_fail(self):
+        path = self.root / ".github/workflows/build.yml"
+        original = path.read_text()
+        cases = [
+            lambda d: d["jobs"]["compile"].update(permissions={"contents": "read"}),
+            lambda d: d["jobs"]["compile"].update(permissions={
+                "contents": "read", "id-token": "write", "attestations": "write"}),
+            lambda d: next(s for s in d["jobs"]["compile"]["steps"]
+                           if s.get("uses") == "azure/login@v3")["with"].update(
+                **{"client-id": "${{ secrets.AZURE_OTHER }}"}),
+            lambda d: next(s for s in d["jobs"]["compile"]["steps"]
+                           if s.get("uses") == "azure/artifact-signing-action@v2")["with"].update(
+                **{"files-folder": "${{ github.workspace }}/build/macos-arm64"}),
+            lambda d: d["jobs"]["compile"]["steps"].append(
+                {"uses": "azure/login@v3", "with": {
+                    "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+                    "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"}}),
+            lambda d: d["jobs"]["compile"]["env"].update(
+                AZURE_TENANT_ID="${{ secrets.AZURE_TENANT_ID }}"),
+        ]
+        for action in cases:
+            with self.subTest(action=action):
+                self.mutate("build", action)
+                with self.assertRaises(ValueError):
+                    workflow_contract.validate(self.root)
+                path.write_text(original)
+
     def test_missing_signing_policy_keeps_unsigned_default_supported(self):
         (self.root / "release-policy.json").unlink()
         self.assertEqual(workflow_contract.validate(self.root)["status"], "passed")
