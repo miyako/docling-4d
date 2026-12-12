@@ -148,6 +148,64 @@ class WindowsSigningProvenanceTests(unittest.TestCase):
                 signing.finalize(self.root)
         self.assertEqual([path.read_bytes() for path in manifests], before)
 
+    def test_central_evidence_binds_both_native_binaries_and_run(self):
+        signing.snapshot(self.root)
+        directory = self.root / "build/windows-central"
+        environment = {
+            "GITHUB_REPOSITORY": signing.REPOSITORY, "GITHUB_WORKFLOW_REF": signing.CALLER,
+            "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "a" * 40,
+            "SIGNED_ARTIFACT_ID": "456", "SIGNED_ARTIFACT_DIGEST": "b" * 64,
+            "UNSIGNED_ARTIFACT_ID": "789", "UNSIGNED_ARTIFACT_DIGEST": "c" * 64,
+        }
+        source = {
+            "repository": signing.REPOSITORY, "repository_id": "1484596653", "owner_id": "1725068",
+            "workflow_ref": signing.CALLER, "service_workflow_ref": signing.SERVICE,
+            "ref": "refs/heads/main", "event": "workflow_dispatch", "commit": "a" * 40,
+            "run_id": "123", "run_attempt": "1", "artifact_id": "789", "artifact_sha256": "c" * 64,
+            "policy_ref": "miyako/4d-windows-signing@refs/heads/main", "policy_sha": "d" * 40,
+        }
+        signature = {"valid": True, "timestamped": True, "subject": signing.SUBJECT,
+                     "profile_eku": "1.3.6.1.4.1.311.97.463203905.194164305.189419576.777365369",
+                     "signer_root_sha256": signing.ROOT_HASH, "timestamp_root_sha256": signing.ROOT_HASH}
+        items = []
+        for name in signing.FILES:
+            original = (self.native / name).read_bytes()
+            signed = signed_pe(original)
+            for kind, data in (("original", original), ("signed", signed)):
+                target = directory / kind / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            items.append({"path": name, "original_sha256": build_provenance.sha256(directory / "original" / name),
+                          "signed_sha256": build_provenance.sha256(directory / "signed" / name),
+                          "signature": dict(signature)})
+        evidence = {"schema_version": 1, "source": source, "files": items}
+        evidence_path = directory / "evidence.json"
+        evidence_path.write_text(json.dumps(evidence))
+        run = {"id": 123, "run_attempt": 1, "event": "workflow_dispatch",
+               "path": ".github/workflows/build.yml", "head_branch": "main",
+               "head_sha": "a" * 40, "repository": {"id": 1484596653}}
+        artifact = {"id": 456, "expired": False, "name": "windows-signed-123-1",
+                    "digest": "sha256:" + "b" * 64,
+                    "workflow_run": {"id": 123, "head_sha": "a" * 40, "repository_id": 1484596653}}
+        with patch.dict(os.environ, environment), patch.object(signing, "api_json", side_effect=[run, artifact]):
+            signing.central(self.root)
+        self.assertEqual(self.engine.read_bytes(), (directory / "signed/engine/docling-rs.exe").read_bytes())
+        with patch.object(signing, "verify_signature"):
+            signing.finalize(self.root)
+        for mutation in ("wrong-claim", "wrong-signature", "changed-original"):
+            altered = json.loads(json.dumps(evidence))
+            if mutation == "wrong-claim":
+                altered["source"]["run_attempt"] = "2"
+            elif mutation == "wrong-signature":
+                altered["files"][1]["signature"]["timestamped"] = False
+            else:
+                altered["files"][1]["original_sha256"] = "e" * 64
+            evidence_path.write_text(json.dumps(altered))
+            with self.subTest(mutation=mutation), patch.dict(os.environ, environment), \
+                    patch.object(signing, "api_json", side_effect=[run, artifact]), self.assertRaises(ValueError):
+                signing.central(self.root)
+
     @unittest.skipUnless(os.name == "nt", "requires Windows Authenticode")
     def test_real_authenticode_with_inherited_windows_powershell_module_path(self):
         system_root = Path(os.environ["SystemRoot"])

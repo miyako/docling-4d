@@ -49,12 +49,14 @@ jobs:
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       release_call: true
-  sign-windows:
+  prepare-windows:
     needs: [preflight, native]
     runs-on: windows-latest
     permissions:
       contents: read
-      id-token: write
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,24 +72,60 @@ jobs:
           path: build/windows-x64
       - name: Verify and preserve native Windows build provenance
         run: python scripts/windows_signing_provenance.py snapshot
-      - name: Log in to Azure
-        uses: azure/login@v3
+      - name: Upload the exact unsigned Windows binaries
+        id: unsigned
+        uses: actions/upload-artifact@v4
         with:
-          client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign the exe
-        uses: azure/artifact-signing-action@v2
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/windows-x64/docling.exe
+            build/windows-x64/engine/docling-rs.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+  sign-windows:
+    needs: prepare-windows
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.prepare-windows.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.prepare-windows.outputs.artifact-digest }}
+  finalize-windows:
+    needs: [preflight, prepare-windows, sign-windows]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
         with:
-          endpoint: https://jpe.codesigning.azure.net/
-          signing-account-name: fourD-japan
-          certificate-profile-name: fourD-public
-          files-folder: ${{ github.workspace }}/build/windows-x64
-          files-folder-filter: exe,dll
-          files-folder-recurse: true
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
+          ref: ${{ needs.preflight.outputs.source_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-x64
+          path: build/windows-x64
+      - name: Verify and preserve native Windows build provenance
+        run: python scripts/windows_signing_provenance.py snapshot
+      - name: Download the central signed artifact by ID
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.sign-windows.outputs.signed-artifact-id }}
+          path: build/windows-central
+          merge-multiple: true
+      - name: Verify central evidence and stage signed binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_ARTIFACT_ID: ${{ needs.sign-windows.outputs.signed-artifact-id }}
+          SIGNED_ARTIFACT_DIGEST: ${{ needs.sign-windows.outputs.signed-artifact-digest }}
+          UNSIGNED_ARTIFACT_ID: ${{ needs.prepare-windows.outputs.artifact-id }}
+          UNSIGNED_ARTIFACT_DIGEST: ${{ needs.prepare-windows.outputs.artifact-digest }}
+        run: python scripts/windows_signing_provenance.py central
       - name: Verify signed Windows binaries and bind their provenance
         run: python scripts/windows_signing_provenance.py finalize
       - uses: actions/upload-artifact@v4
@@ -97,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   compile:
-    needs: [preflight, native, sign-windows]
+    needs: [preflight, native, finalize-windows]
     runs-on: macos-15
     permissions:
       contents: read

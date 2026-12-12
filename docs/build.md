@@ -170,7 +170,20 @@ CI fails when this file is stale (`licenses.py check`).
 
 `build.yml` reuses `ci.yml` and fetches the models again in its compile job.
 Before Windows signing it verifies and snapshots both native manifests and
-executables. After signing, it validates Authenticode and requires the signed
+executables, then sends only `docling.exe` and `engine/docling-rs.exe` to the
+central signer pinned at `64b109de5473650452815bffe045dc2006abfaf4`.
+The central policy must authorize owner ID `1725068`, repository ID
+`1484596653`, caller
+`miyako/docling-4d/.github/workflows/build.yml@refs/heads/main`, ref
+`refs/heads/main`, event `workflow_dispatch`, immutable subject
+`repo:miyako@1725068/docling-4d@1484596653:ref:refs/heads/main`, and both
+exact artifact paths. The owner-scoped flexible FIC must cover that subject
+and the exact central workflow ref. Enrollment and an explicitly authorized
+nonpublishing signing test are required before relying on this migration;
+retain the existing direct-signing FIC until central signing is proven.
+The Build workflow publishes, so it is not a nonpublishing canary.
+The finalization job checks the returned run, artifact and central evidence,
+including the original and signed hashes. It validates Authenticode and requires the signed
 images to differ only in PE signature fields and appended certificate data.
 The manifests retain the tested unsigned hashes and bind the signed hashes;
 native execution evidence applies to the unsigned builds.
