@@ -929,11 +929,10 @@ existing `.4dbase` layout without introducing an application `Contents/` tree.
 ### Version policy and Apple secrets
 
 `release-policy.json` is independent of template identity and is preserved by
-initialization. It defaults to
-`{"schema":1,"apple_notarized_versions":[]}`. List exact component versions
-without `v` to require signed releases; commit the policy before running Build
-for that next version. Or set the list to exactly `["*"]` to sign **every**
-version with no per-release policy edit (`"*"` cannot be mixed with versions).
+initialization. This repository sets `apple_notarized_versions` to `["*"]`,
+requiring Apple signing and notarization for every release without a per-release
+policy edit (`"*"` cannot be mixed with versions). The template also supports
+exact component versions without `v`.
 A missing policy or unlisted version means unsigned, malformed policy fails
 closed. The helper's `--require-apple-signing` can only escalate, never
 downgrade policy; the Build workflow has no input for it.

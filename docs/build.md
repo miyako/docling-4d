@@ -179,6 +179,10 @@ native execution evidence applies to the unsigned builds.
 It publishes only after compiled-host acceptance, and only when someone with
 access dispatches it on main.
 
+`release-policy.json` requires Developer ID signing and Apple notarization for
+every release. The released ZIP is repacked from the notarized, stapled DMG
+and revalidated in a compiled 4D host before publication.
+
 Do not deploy the central release integration or remove the existing direct
 signing FIC until the central signer has passed a nonpublishing canary. CI's manual main-branch dispatch
 offers two separate, default-off options: `windows_oidc_probe` prints only the
