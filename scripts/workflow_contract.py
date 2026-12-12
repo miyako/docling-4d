@@ -14,23 +14,6 @@ SECRETS = {
     "KEYCHAIN_PASSWORD", "NOTARYTOOL_APPLE_ID", "NOTARYTOOL_TEAM_ID",
     "NOTARYTOOL_PASSWORD", "CODESIGN_APPLE_ID",
 }
-AZURE_SECRETS = ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID")
-AZURE_LOGIN_WITH = {
-    "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
-    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
-    "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}",
-}
-AZURE_SIGNING_WITH = {
-    "endpoint": "https://jpe.codesigning.azure.net/",
-    "signing-account-name": "fourD-japan",
-    "certificate-profile-name": "fourD-public",
-    "files-folder": "${{ github.workspace }}/build/windows-x64",
-    "files-folder-filter": "exe,dll",
-    "files-folder-recurse": True,
-    "file-digest": "SHA256",
-    "timestamp-rfc3161": "http://timestamp.acs.microsoft.com",
-    "timestamp-digest": "SHA256",
-}
 CANARY_CONDITION = ("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
                     " && inputs.windows_signing_canary == true && !inputs.release_call")
 PROBE_CONDITION = ("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
@@ -223,8 +206,10 @@ def validate(root=ROOT):
                "canary-sign": "canary-prepare", "canary-verify": ["canary-prepare", "canary-sign"]},
         "bump-version": {"bump": None},
         "build": {"preflight": None, "native": "preflight",
-                  "sign-windows": ["preflight", "native"],
-                  "compile": ["preflight", "native", "sign-windows"],
+                  "prepare-windows": ["preflight", "native"],
+                  "sign-windows": "prepare-windows",
+                  "finalize-windows": ["preflight", "prepare-windows", "sign-windows"],
+                  "compile": ["preflight", "native", "finalize-windows"],
                   "publish": ["preflight", "compile"]},
         "icons": {"regenerate": None},
     }
@@ -245,7 +230,9 @@ def validate(root=ROOT):
             require(job.get("needs") == expected_jobs[name][job_name], "missing mandatory job dependency")
             permissions = ({"contents": "write"} if (name, job_name) in {
                 ("bump-version", "bump"), ("build", "publish"), ("icons", "regenerate")}
-                else {"contents": "read", "id-token": "write"} if (name, job_name) == ("build", "sign-windows")
+                else {"contents": "read", "actions": "read", "id-token": "write"} if (name, job_name) == ("build", "sign-windows")
+                else {"contents": "read", "actions": "read"} if (name, job_name) == ("build", "finalize-windows")
+                else {"contents": "read"} if (name, job_name) == ("build", "prepare-windows")
                 else {"contents": "read", "actions": "read", "id-token": "write"} if (name, job_name) == ("build", "native")
                 else {"contents": "read", "id-token": "write"} if (name, job_name) == ("ci", "oidc-probe")
                 else {"contents": "read", "actions": "read", "id-token": "write"} if (name, job_name) == ("ci", "canary-sign")
@@ -393,50 +380,62 @@ def validate(root=ROOT):
         invocation(step, expected, "final package acceptance")
         require(step.get("env", {}) == ({key: "${{ secrets." + key + " }}" for key in SECRETS}
                                        if enabled == "true" else {}), "signing secret contract changed")
+    prepare = build["jobs"]["prepare-windows"]
     sign_job = build["jobs"]["sign-windows"]
-    sign_steps = sign_job["steps"]
-    checkouts = [i for i, step in enumerate(sign_steps) if step.get("uses") == "actions/checkout@v4"]
-    downloads_windows = [i for i, step in enumerate(sign_steps)
-                         if step.get("uses") == "actions/download-artifact@v4"
-                         and step.get("with") == {"name": "cli-windows-x64", "path": "build/windows-x64"}]
-    snapshot = command(sign_job, "windows_signing_provenance.py snapshot")
-    finalize = command(sign_job, "windows_signing_provenance.py finalize")
-    invocation(snapshot[1], "python scripts/windows_signing_provenance.py snapshot", "Windows snapshot")
-    invocation(finalize[1], "python scripts/windows_signing_provenance.py finalize", "Windows finalization")
-    require(len(checkouts) == len(downloads_windows) == 1
-            and "if" not in sign_steps[checkouts[0]], "Windows signing requires immutable checkout and native artifact")
-    azure_login = [step for step in sign_job["steps"] if step.get("uses") == "azure/login@v3"]
-    require(len(azure_login) == 1, "sign-windows requires exactly one Azure login")
-    require(azure_login[0].get("with") == AZURE_LOGIN_WITH, "Azure login secret contract changed")
-    azure_signing = [step for step in sign_job["steps"]
-                     if step.get("uses") == "azure/artifact-signing-action@v2"]
-    require(len(azure_signing) == 1
-            and azure_signing[0].get("with") == AZURE_SIGNING_WITH,
-            "Windows artifact signing contract changed")
-    require("if" not in azure_signing[0] and "if" not in azure_login[0],
-            "Windows signing cannot be skipped")
-    require(not any(step.get("uses", "").startswith("azure/")
-                    for step in compile_job["steps"]),
-            "Azure signing belongs only to the Windows signing job")
-    sign_uploads = {step["with"]["name"] for step in sign_job["steps"]
-                    if step.get("uses") == "actions/upload-artifact@v4"}
-    require(sign_uploads == {"cli-windows-x64-signed"},
-            "the signing job must publish the signed Windows CLI artifact")
-    upload = next(i for i, step in enumerate(sign_steps) if step.get("uses") == "actions/upload-artifact@v4")
-    require(sign_steps[upload].get("with", {}).get("path") == "build/windows-x64"
-            and "if" not in sign_steps[upload]
-            and checkouts[0] < downloads_windows[0] < snapshot[0] < sign_steps.index(azure_login[0])
-            < sign_steps.index(azure_signing[0]) < finalize[0] < upload,
-            "Windows signing must verify native inputs before signing and verify outputs before upload")
+    final = build["jobs"]["finalize-windows"]
+    require(sign_job.get("uses") == CENTRAL_SIGNER and sign_job.get("with") == {
+        "unsigned-artifact-id": "${{ needs.prepare-windows.outputs.artifact-id }}",
+        "unsigned-artifact-digest": "${{ needs.prepare-windows.outputs.artifact-digest }}"},
+        "central signing must use the pinned workflow and exact unsigned artifact outputs")
+    require(set(sign_job) == {"needs", "permissions", "uses", "with"},
+            "central signing may not execute caller steps or receive secrets")
+    require(prepare.get("outputs") == {
+        "artifact-id": "${{ steps.unsigned.outputs.artifact-id }}",
+        "artifact-digest": "${{ steps.unsigned.outputs.artifact-digest }}"},
+        "unsigned artifact identity must come from upload")
+    def normalized(job):
+        return [{k: v for k, v in step.items() if k != "name"} for step in job["steps"]]
+    checkout = {"uses": "actions/checkout@v4",
+                "with": {"ref": "${{ needs.preflight.outputs.source_sha }}"}}
+    setup = {"uses": "actions/setup-python@v5", "with": {"python-version": "3.12"}}
+    download = {"uses": "actions/download-artifact@v4",
+                "with": {"name": "cli-windows-x64", "path": "build/windows-x64"}}
+    snapshot = {"run": "python scripts/windows_signing_provenance.py snapshot"}
+    require(normalized(prepare) == [
+        checkout, setup,
+        {"run": "python -m unittest discover -s tests -p test_windows_signing_provenance.py -v"},
+        download, snapshot,
+        {"id": "unsigned", "uses": "actions/upload-artifact@v4", "with": {
+            "name": "windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "build/windows-x64/docling.exe\nbuild/windows-x64/engine/docling-rs.exe\n",
+            "if-no-files-found": "error", "retention-days": 7, "compression-level": 0}}],
+        "Windows preparation must verify and upload only the exact native binaries")
+    require(normalized(final) == [
+        checkout, setup, download, snapshot,
+        {"uses": "actions/download-artifact@v4", "with": {
+            "artifact-ids": "${{ needs.sign-windows.outputs.signed-artifact-id }}",
+            "path": "build/windows-central", "merge-multiple": True}},
+        {"env": {
+            "GH_TOKEN": "${{ github.token }}",
+            "SIGNED_ARTIFACT_ID": "${{ needs.sign-windows.outputs.signed-artifact-id }}",
+            "SIGNED_ARTIFACT_DIGEST": "${{ needs.sign-windows.outputs.signed-artifact-digest }}",
+            "UNSIGNED_ARTIFACT_ID": "${{ needs.prepare-windows.outputs.artifact-id }}",
+            "UNSIGNED_ARTIFACT_DIGEST": "${{ needs.prepare-windows.outputs.artifact-digest }}"},
+         "run": "python scripts/windows_signing_provenance.py central"},
+        {"run": "python scripts/windows_signing_provenance.py finalize"},
+        {"uses": "actions/upload-artifact@v4", "with": {
+            "name": "cli-windows-x64-signed", "path": "build/windows-x64",
+            "if-no-files-found": "error", "retention-days": 7}}],
+        "Windows finalization must verify central evidence and native provenance before upload")
     downloads = {step["with"].get("name") for step in compile_job["steps"]
                  if step.get("uses") == "actions/download-artifact@v4"}
     require(downloads == {"cli-macos-x64", "cli-macos-arm64", "cli-windows-x64-signed"},
             "compile must package the signed Windows CLI artifact")
     for name, document in documents.items():
         references = re.findall(r"secrets\.([A-Z_]+)", json.dumps(document))
-        require(sorted(references) == (sorted(SECRETS | set(AZURE_SECRETS)) if name == "build" else []),
+        require(sorted(references) == (sorted(SECRETS) if name == "build" else []),
                 "secret references outside the gated signing stages")
-        gated_steps = {id(acceptance[1]), id(azure_login[0])}
+        gated_steps = {id(acceptance[1])}
         for job in document["jobs"].values():
             for step in job.get("steps", []):
                 text = json.dumps(step)
@@ -476,7 +475,8 @@ def validate(root=ROOT):
         for job_name, job in jobs["jobs"].items():
             if not (name == "ci" and job_name == "native") and "uses" not in job:
                 expected_runner = {"assembly": "macos-15", "compile": "macos-15",
-                                   "sign-windows": "windows-latest",
+                                   "prepare-windows": "windows-latest",
+                                   "finalize-windows": "windows-latest",
                                    "canary-prepare": "windows-latest",
                                    "canary-verify": "windows-latest"}.get(job_name, "ubuntu-24.04")
                 require(job.get("runs-on") == expected_runner, "unsupported runner for the canonical profile")
