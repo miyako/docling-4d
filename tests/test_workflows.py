@@ -253,6 +253,28 @@ class WorkflowTests(unittest.TestCase):
                     workflow_contract.validate(self.root)
                 path.write_text(original)
 
+    def test_nonpublishing_canary_guards_are_mandatory(self):
+        path = self.root / ".github/workflows/ci.yml"
+        original = path.read_text()
+        cases = [
+            lambda d: d["on"]["workflow_dispatch"]["inputs"]["windows_signing_canary"].update(default=True),
+            lambda d: d["jobs"]["canary-prepare"].update({"if": "true"}),
+            lambda d: d["jobs"]["canary-sign"].update(uses="miyako/4d-windows-signing/.github/workflows/sign-windows.yml@main"),
+            lambda d: d["jobs"]["canary-sign"]["with"].update(**{"unsigned-artifact-id": "123"}),
+            lambda d: d["jobs"]["canary-verify"].update(needs="canary-prepare"),
+            lambda d: d["jobs"]["canary-verify"]["steps"].pop(-2),
+            lambda d: d["jobs"]["canary-prepare"]["steps"][-1]["with"].update(path="build/windows-x64"),
+            lambda d: d["jobs"]["oidc-probe"].update({"if": "true"}),
+            lambda d: d["jobs"]["oidc-probe"]["steps"][0].update(run="echo $ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+            lambda d: d["jobs"]["oidc-probe"]["steps"].append({"run": "echo token"}),
+        ]
+        for action in cases:
+            with self.subTest(action=action):
+                self.mutate("ci", action)
+                with self.assertRaises(ValueError):
+                    workflow_contract.validate(self.root)
+                path.write_text(original)
+
     def test_missing_signing_policy_keeps_unsigned_default_supported(self):
         (self.root / "release-policy.json").unlink()
         self.assertEqual(workflow_contract.validate(self.root)["status"], "passed")

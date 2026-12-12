@@ -4,6 +4,17 @@ on:
     branches: ['**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows_oidc_probe:
+        description: Report the nonsecret main-branch OIDC subject without signing
+        type: boolean
+        default: false
+        required: false
+      windows_signing_canary:
+        description: Run the nonpublishing central Windows signing canary on main
+        type: boolean
+        default: false
+        required: false
   workflow_call:
     inputs:
       source_sha:
@@ -208,3 +219,123 @@ jobs:
             build/host-status.json
           if-no-files-found: warn
           retention-days: 30
+
+  oidc-probe:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.windows_oidc_probe == true && !inputs.release_call
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Report only the OIDC subject
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          separator = "&" if "?" in url else "?"
+          request = urllib.request.Request(
+              url + separator + urllib.parse.urlencode({"audience": "api://AzureADTokenExchange"}),
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+          with urllib.request.urlopen(request, timeout=30) as response:
+              token = json.load(response)["value"]
+          payload = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          subject = claims["sub"]
+          if not isinstance(subject, str) or "\n" in subject or "\r" in subject:
+              raise ValueError("Invalid OIDC subject")
+          print("OIDC subject:", subject)
+          PY
+
+  canary-prepare:
+    needs: [configuration, native]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.windows_signing_canary == true && !inputs.release_call
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact-digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-x64
+          path: build/windows-x64
+      - name: Verify native Windows build provenance
+        run: python scripts/windows_signing_provenance.py snapshot
+      - name: Upload the exact unsigned Windows binaries
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            build/windows-x64/docling.exe
+            build/windows-x64/engine/docling-rs.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  canary-sign:
+    needs: canary-prepare
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.windows_signing_canary == true && !inputs.release_call
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.canary-prepare.outputs.artifact-id }}
+      unsigned-artifact-digest: ${{ needs.canary-prepare.outputs.artifact-digest }}
+
+  canary-verify:
+    needs: [canary-prepare, canary-sign]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.windows_signing_canary == true && !inputs.release_call
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-x64
+          path: build/windows-x64
+      - name: Verify native Windows build provenance
+        run: python scripts/windows_signing_provenance.py snapshot
+      - name: Download the central signed artifact by ID
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.canary-sign.outputs.signed-artifact-id }}
+          path: build/windows-central
+          merge-multiple: true
+      - name: Verify central evidence and stage signed binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_ARTIFACT_ID: ${{ needs.canary-sign.outputs.signed-artifact-id }}
+          SIGNED_ARTIFACT_DIGEST: ${{ needs.canary-sign.outputs.signed-artifact-digest }}
+          UNSIGNED_ARTIFACT_ID: ${{ needs.canary-prepare.outputs.artifact-id }}
+          UNSIGNED_ARTIFACT_DIGEST: ${{ needs.canary-prepare.outputs.artifact-digest }}
+        run: python scripts/windows_signing_provenance.py central
+      - name: Verify signatures and bind native provenance
+        run: python scripts/windows_signing_provenance.py finalize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-signing-canary-verified
+          path: build/windows-x64
+          if-no-files-found: error
+          retention-days: 7

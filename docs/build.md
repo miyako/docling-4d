@@ -170,9 +170,28 @@ CI fails when this file is stale (`licenses.py check`).
 
 `build.yml` reuses `ci.yml` and fetches the models again in its compile job.
 Before Windows signing it verifies and snapshots both native manifests and
-executables. After signing, it validates Authenticode and requires the signed
+executables. It validates Authenticode after signing and requires the signed
 images to differ only in PE signature fields and appended certificate data.
 The manifests retain the tested unsigned hashes and bind the signed hashes;
 native execution evidence applies to the unsigned builds.
 It publishes only after compiled-host acceptance, and only when someone with
 access dispatches it on main.
+
+The existing direct Build signer and its FIC remain in use until the central
+signer has passed a nonpublishing canary. CI's manual main-branch dispatch
+offers two separate, default-off options: `windows_oidc_probe` prints only the
+OIDC subject without signing, and `windows_signing_canary` signs and verifies
+the native Windows artifact without publishing. CI's native build still runs.
+The canary calls the signer pinned at
+`64b109de5473650452815bffe045dc2006abfaf4`, verifies its artifact and evidence,
+then verifies Authenticode and native provenance. The Build workflow publishes
+and is not a canary.
+
+Central policy must authorize owner ID `1725068`, repository ID `1484596653`,
+caller `miyako/docling-4d/.github/workflows/ci.yml@refs/heads/main`, ref
+`refs/heads/main`, event `workflow_dispatch`, and exact artifact paths
+`docling.exe` and `engine/docling-rs.exe`. The expected immutable subject
+`repo:miyako@1725068/docling-4d@1484596653:ref:refs/heads/main` must be
+confirmed by the probe before enrollment activation. The owner-scoped flexible
+FIC must cover that subject and the exact central workflow ref. The future
+release caller also requires the exact `build.yml@refs/heads/main` policy ref.

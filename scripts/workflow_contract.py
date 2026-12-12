@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate the inherited CI, Bump version and Build roles without mutations."""
 import argparse
+import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -30,6 +31,12 @@ AZURE_SIGNING_WITH = {
     "timestamp-rfc3161": "http://timestamp.acs.microsoft.com",
     "timestamp-digest": "SHA256",
 }
+CANARY_CONDITION = ("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+                    " && inputs.windows_signing_canary == true && !inputs.release_call")
+PROBE_CONDITION = ("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"
+                   " && inputs.windows_oidc_probe == true && !inputs.release_call")
+CENTRAL_SIGNER = ("miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
+                  "@64b109de5473650452815bffe045dc2006abfaf4")
 COMMANDS = {
     "workflow_contract.py": "python scripts/workflow_contract.py",
     "generate_icons.py": "python scripts/generate_icons.py",
@@ -174,11 +181,16 @@ def validate(root=ROOT):
     calls = reusable["inputs"]
     require(isinstance(calls, dict) and all(isinstance(value, dict) for value in calls.values()),
             "reusable CI inputs must be objects")
-    semantic_trigger = dict(ci_trigger, workflow_call={"inputs": {
+    dispatch_inputs = ci_trigger.get("workflow_dispatch", {}).get("inputs", {})
+    semantic_dispatch = {name: {key: value for key, value in fields.items() if key != "description"}
+                         for name, fields in dispatch_inputs.items()}
+    semantic_trigger = dict(ci_trigger, workflow_dispatch={"inputs": semantic_dispatch}, workflow_call={"inputs": {
         name: {key: value for key, value in fields.items() if key != "description"}
         for name, fields in calls.items()}})
     require(semantic_trigger == {
-        "push": {"branches": ["**"]}, "pull_request": None, "workflow_dispatch": None,
+        "push": {"branches": ["**"]}, "pull_request": None, "workflow_dispatch": {"inputs": {
+            "windows_oidc_probe": {"type": "boolean", "default": False, "required": False},
+            "windows_signing_canary": {"type": "boolean", "default": False, "required": False}}},
         "workflow_call": {"inputs": {
             "source_sha": {"type": "string", "default": ""},
             "release_call": {"type": "boolean", "default": False}}},
@@ -206,7 +218,9 @@ def validate(root=ROOT):
         "group": "bump-version-${{ github.ref }}", "cancel-in-progress": False},
         "serialize source bumps per selected branch")
     expected_jobs = {
-        "ci": {"configuration": None, "native": "configuration", "assembly": ["configuration", "native"]},
+        "ci": {"configuration": None, "native": "configuration", "assembly": ["configuration", "native"],
+               "oidc-probe": None, "canary-prepare": ["configuration", "native"],
+               "canary-sign": "canary-prepare", "canary-verify": ["canary-prepare", "canary-sign"]},
         "bump-version": {"bump": None},
         "build": {"preflight": None, "native": "preflight",
                   "sign-windows": ["preflight", "native"],
@@ -232,6 +246,11 @@ def validate(root=ROOT):
             permissions = ({"contents": "write"} if (name, job_name) in {
                 ("bump-version", "bump"), ("build", "publish"), ("icons", "regenerate")}
                 else {"contents": "read", "id-token": "write"} if (name, job_name) == ("build", "sign-windows")
+                else {"contents": "read", "actions": "read", "id-token": "write"} if (name, job_name) == ("build", "native")
+                else {"contents": "read", "id-token": "write"} if (name, job_name) == ("ci", "oidc-probe")
+                else {"contents": "read", "actions": "read", "id-token": "write"} if (name, job_name) == ("ci", "canary-sign")
+                else {"contents": "read", "actions": "read"} if (name, job_name) == ("ci", "canary-verify")
+                else {"contents": "read"} if (name, job_name) == ("ci", "canary-prepare")
                 else {"contents": "read"} if (name, job_name) == ("build", "compile")
                 else None)
             require(job.get("permissions") == permissions, "unexpected job write permission")
@@ -250,6 +269,59 @@ def validate(root=ROOT):
     require(native.get("uses") == "./.github/workflows/ci.yml"
             and native.get("with") == {"source_sha": "${{ needs.preflight.outputs.source_sha }}", "release_call": True},
             "Build must reuse CI at the dispatch SHA without duplicate host acceptance")
+
+    probe = ci["jobs"]["oidc-probe"]
+    probe_steps = probe.get("steps", [])
+    require(probe.get("if") == PROBE_CONDITION and len(probe_steps) == 1
+            and set(probe_steps[0]) == {"name", "shell", "run"}
+            and probe_steps[0]["shell"] == "bash"
+            and hashlib.sha256(probe_steps[0]["run"].encode()).hexdigest()
+            == "05d9a58c83f24867e3d9e0ff0aff3353442af1afb918848f2d7df2270f05143b",
+            "OIDC probe must only report the subject on explicit main dispatch")
+    prepare, sign, verify = (ci["jobs"][name] for name in
+                             ("canary-prepare", "canary-sign", "canary-verify"))
+    require(all(job.get("if") == CANARY_CONDITION for job in (prepare, sign, verify)),
+            "signing canary requires explicit main dispatch")
+    require(set(sign) == {"needs", "if", "permissions", "uses", "with"}
+            and sign["uses"] == CENTRAL_SIGNER and sign["with"] == {
+                "unsigned-artifact-id": "${{ needs.canary-prepare.outputs.artifact-id }}",
+                "unsigned-artifact-digest": "${{ needs.canary-prepare.outputs.artifact-digest }}"},
+            "canary must call the pinned central signer with exact artifact outputs")
+    require(prepare.get("outputs") == {
+        "artifact-id": "${{ steps.unsigned.outputs.artifact-id }}",
+        "artifact-digest": "${{ steps.unsigned.outputs.artifact-digest }}"},
+        "canary upload outputs are required")
+    def normalized(job):
+        return [{k: v for k, v in step.items() if k != "name"} for step in job["steps"]]
+    checkout = {"uses": "actions/checkout@v4", "with": {"ref": "${{ inputs.source_sha || github.sha }}"}}
+    setup = {"uses": "actions/setup-python@v5", "with": {"python-version": "3.12"}}
+    download = {"uses": "actions/download-artifact@v4",
+                "with": {"name": "cli-windows-x64", "path": "build/windows-x64"}}
+    snapshot = {"run": "python scripts/windows_signing_provenance.py snapshot"}
+    require(normalized(prepare) == [
+        checkout, setup, download, snapshot,
+        {"id": "unsigned", "uses": "actions/upload-artifact@v4", "with": {
+            "name": "windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}",
+            "path": "build/windows-x64/docling.exe\nbuild/windows-x64/engine/docling-rs.exe\n",
+            "if-no-files-found": "error", "retention-days": 7, "compression-level": 0}}],
+        "canary must upload only verified native executables")
+    require(normalized(verify) == [
+        checkout, setup, download, snapshot,
+        {"uses": "actions/download-artifact@v4", "with": {
+            "artifact-ids": "${{ needs.canary-sign.outputs.signed-artifact-id }}",
+            "path": "build/windows-central", "merge-multiple": True}},
+        {"env": {
+            "GH_TOKEN": "${{ github.token }}",
+            "SIGNED_ARTIFACT_ID": "${{ needs.canary-sign.outputs.signed-artifact-id }}",
+            "SIGNED_ARTIFACT_DIGEST": "${{ needs.canary-sign.outputs.signed-artifact-digest }}",
+            "UNSIGNED_ARTIFACT_ID": "${{ needs.canary-prepare.outputs.artifact-id }}",
+            "UNSIGNED_ARTIFACT_DIGEST": "${{ needs.canary-prepare.outputs.artifact-digest }}"},
+         "run": "python scripts/windows_signing_provenance.py central"},
+        {"run": "python scripts/windows_signing_provenance.py finalize"},
+        {"uses": "actions/upload-artifact@v4", "with": {
+            "name": "windows-signing-canary-verified", "path": "build/windows-x64",
+            "if-no-files-found": "error", "retention-days": 7}}],
+        "canary must verify central evidence and native provenance")
 
     def command(job, needle, condition=None):
         steps = job["steps"]
@@ -404,7 +476,9 @@ def validate(root=ROOT):
         for job_name, job in jobs["jobs"].items():
             if not (name == "ci" and job_name == "native") and "uses" not in job:
                 expected_runner = {"assembly": "macos-15", "compile": "macos-15",
-                                   "sign-windows": "windows-latest"}.get(job_name, "ubuntu-24.04")
+                                   "sign-windows": "windows-latest",
+                                   "canary-prepare": "windows-latest",
+                                   "canary-verify": "windows-latest"}.get(job_name, "ubuntu-24.04")
                 require(job.get("runs-on") == expected_runner, "unsupported runner for the canonical profile")
             for step in job.get("steps", []):
                 if step.get("uses") == "actions/download-artifact@v4":
