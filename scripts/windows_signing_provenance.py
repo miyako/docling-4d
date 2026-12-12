@@ -15,7 +15,10 @@ import build_provenance
 
 TARGET = "windows-x64"
 REPOSITORY = "miyako/docling-4d"
-CALLER = REPOSITORY + "/.github/workflows/ci.yml@refs/heads/main"
+CALLERS = {
+    REPOSITORY + "/.github/workflows/ci.yml@refs/heads/main": ".github/workflows/ci.yml",
+    REPOSITORY + "/.github/workflows/build.yml@refs/heads/main": ".github/workflows/build.yml",
+}
 SERVICE = ("miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
            "@64b109de5473650452815bffe045dc2006abfaf4")
 FILES = ("docling.exe", "engine/docling-rs.exe")
@@ -55,7 +58,8 @@ def central(root):
     if actual != expected_files:
         raise ValueError("central artifact has an unexpected file layout")
     env = os.environ
-    if (env["GITHUB_REPOSITORY"] != REPOSITORY or env["GITHUB_WORKFLOW_REF"] != CALLER
+    caller = env["GITHUB_WORKFLOW_REF"]
+    if (env["GITHUB_REPOSITORY"] != REPOSITORY or caller not in CALLERS
             or env["GITHUB_REF"] != "refs/heads/main" or env["GITHUB_EVENT_NAME"] != "workflow_dispatch"):
         raise ValueError("unexpected central signing caller")
     run_id, attempt, sha = env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"], env["GITHUB_SHA"]
@@ -66,7 +70,7 @@ def central(root):
     artifact = api_json(f"/repos/{REPOSITORY}/actions/artifacts/{signed_id}")
     run_meta = artifact.get("workflow_run") or {}
     if (str(run.get("id")) != run_id or str(run.get("run_attempt")) != attempt
-            or run.get("event") != "workflow_dispatch" or run.get("path") != ".github/workflows/ci.yml"
+            or run.get("event") != "workflow_dispatch" or run.get("path") != CALLERS[caller]
             or run.get("head_branch") != "main" or run.get("head_sha") != sha
             or str((run.get("repository") or {}).get("id")) != "1484596653"
             or str(artifact.get("id")) != signed_id or artifact.get("expired")
@@ -78,7 +82,7 @@ def central(root):
     evidence = json.loads((directory / "evidence.json").read_text(encoding="utf-8"))
     source = evidence.get("source", {})
     expected = {"repository": REPOSITORY, "repository_id": "1484596653", "owner_id": "1725068",
-                "workflow_ref": CALLER, "service_workflow_ref": SERVICE, "ref": "refs/heads/main",
+                "workflow_ref": caller, "service_workflow_ref": SERVICE, "ref": "refs/heads/main",
                 "event": "workflow_dispatch", "commit": sha, "run_id": run_id, "run_attempt": attempt,
                 "artifact_id": env["UNSIGNED_ARTIFACT_ID"],
                 "policy_ref": "miyako/4d-windows-signing@refs/heads/main"}

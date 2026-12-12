@@ -170,15 +170,17 @@ CI fails when this file is stale (`licenses.py check`).
 
 `build.yml` reuses `ci.yml` and fetches the models again in its compile job.
 Before Windows signing it verifies and snapshots both native manifests and
-executables. It validates Authenticode after signing and requires the signed
+executables. The pinned central signer signs the two exact Windows executables;
+the release job verifies central run, artifact and signing evidence, then
+validates Authenticode and requires the signed
 images to differ only in PE signature fields and appended certificate data.
 The manifests retain the tested unsigned hashes and bind the signed hashes;
 native execution evidence applies to the unsigned builds.
 It publishes only after compiled-host acceptance, and only when someone with
 access dispatches it on main.
 
-The existing direct Build signer and its FIC remain in use until the central
-signer has passed a nonpublishing canary. CI's manual main-branch dispatch
+Do not deploy the central release integration or remove the existing direct
+signing FIC until the central signer has passed a nonpublishing canary. CI's manual main-branch dispatch
 offers two separate, default-off options: `windows_oidc_probe` prints only the
 OIDC subject without signing, and `windows_signing_canary` signs and verifies
 the native Windows artifact without publishing. CI's native build still runs.

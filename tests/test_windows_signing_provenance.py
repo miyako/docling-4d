@@ -152,7 +152,7 @@ class WindowsSigningProvenanceTests(unittest.TestCase):
         signing.snapshot(self.root)
         directory = self.root / "build/windows-central"
         environment = {
-            "GITHUB_REPOSITORY": signing.REPOSITORY, "GITHUB_WORKFLOW_REF": signing.CALLER,
+            "GITHUB_REPOSITORY": signing.REPOSITORY, "GITHUB_WORKFLOW_REF": next(iter(signing.CALLERS)),
             "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_NAME": "workflow_dispatch",
             "GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SHA": "a" * 40,
             "SIGNED_ARTIFACT_ID": "456", "SIGNED_ARTIFACT_DIGEST": "b" * 64,
@@ -160,7 +160,7 @@ class WindowsSigningProvenanceTests(unittest.TestCase):
         }
         source = {
             "repository": signing.REPOSITORY, "repository_id": "1484596653", "owner_id": "1725068",
-            "workflow_ref": signing.CALLER, "service_workflow_ref": signing.SERVICE,
+            "workflow_ref": next(iter(signing.CALLERS)), "service_workflow_ref": signing.SERVICE,
             "ref": "refs/heads/main", "event": "workflow_dispatch", "commit": "a" * 40,
             "run_id": "123", "run_attempt": "1", "artifact_id": "789", "artifact_sha256": "c" * 64,
             "policy_ref": "miyako/4d-windows-signing@refs/heads/main", "policy_sha": "d" * 40,
@@ -191,6 +191,13 @@ class WindowsSigningProvenanceTests(unittest.TestCase):
         with patch.dict(os.environ, environment), patch.object(signing, "api_json", side_effect=[run, artifact]):
             signing.central(self.root)
         self.assertEqual(self.engine.read_bytes(), (directory / "signed/engine/docling-rs.exe").read_bytes())
+        release_caller = signing.REPOSITORY + "/.github/workflows/build.yml@refs/heads/main"
+        environment["GITHUB_WORKFLOW_REF"] = release_caller
+        evidence["source"]["workflow_ref"] = release_caller
+        run["path"] = ".github/workflows/build.yml"
+        evidence_path.write_text(json.dumps(evidence))
+        with patch.dict(os.environ, environment), patch.object(signing, "api_json", side_effect=[run, artifact]):
+            signing.central(self.root)
         with patch.object(signing, "verify_signature"):
             signing.finalize(self.root)
         for mutation in ("wrong-claim", "wrong-signature", "changed-original"):

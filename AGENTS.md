@@ -960,8 +960,8 @@ binds all final asset hashes, refusing changes during host testing. Stable
 outputs are `dist/<repository>.zip`, `.dmg`, `-signing.json` and
 `.acceptance.json`; the latter contains distinct source/compiler/unsigned-host/
 signing/final-host evidence. Signing timestamps and notarization are not
-bit-for-bit reproducibility promises. Windows `exe`/`dll` binaries are signed
-through Azure Artifact Signing (`azure/artifact-signing-action`); this is
+bit-for-bit reproducibility promises. Windows executable binaries are signed
+through the pinned central Azure Artifact Signing workflow; this is
 separate from the Apple policy and is not optional in the Build workflow.
 Never claim a template fixture was Apple-signed using another destination's
 credentials or that a successful CLI/notary check proves native Intel/Windows
@@ -990,16 +990,13 @@ YAML, logs, package metadata or a PR.
 | `NOTARYTOOL_TEAM_ID` | The Apple Developer **Team ID** for the signing identity and notarization account. |
 | `NOTARYTOOL_PASSWORD` | An Apple **app-specific password** for notarization, **not the normal Apple account login password**. |
 | `CODESIGN_APPLE_ID` | **Optional.** Not needed: the signing identity is read from the temporary keychain that holds the imported `.p12`, which must contain exactly one Developer ID Application identity whose team is `NOTARYTOOL_TEAM_ID`. If set, it pins that identity and the release fails when they differ. Value: the full identity, such as `Developer ID Application: Organization (TEAMID)`, or its SHA-1 fingerprint. **Not an email address.** |
-| `AZURE_CLIENT_ID` | Application (client) ID of the Entra ID app registration used by `azure/login` OIDC federation for Azure Artifact Signing. |
-| `AZURE_TENANT_ID` | Directory (tenant) ID containing that app registration. |
-| `AZURE_SUBSCRIPTION_ID` | Azure subscription ID containing the Artifact Signing account (`fourD-japan`). |
-
-The three `AZURE_*` secrets are required by every Build: the `sign-windows`
-job (Windows runner, `id-token: write`) signs the Windows `exe`/`dll`
-binaries through `azure/login` + `azure/artifact-signing-action` and
-publishes `cli-windows-x64-signed`, which the macOS `compile` job packages.
-They are unrelated
-to `release-policy.json`, which governs only Apple signing.
+The central signing service supplies its public Azure identifiers from central
+policy; this caller does not pass Azure secrets. Its pinned reusable workflow
+signs the two approved Windows executables. The caller verifies the returned
+evidence and Authenticode before producing `cli-windows-x64-signed` for the
+macOS compile job. Central enrollment and an authorized nonpublishing test are
+still required; see [the build guide](docs/build.md). `release-policy.json`
+governs only Apple signing.
 
 Keep public compiler pins/hosted opt-in under package metadata and Actions
 **Variables**, not Secrets. GitHub supplies the restricted publish job's
@@ -1010,9 +1007,8 @@ Keep public compiler pins/hosted opt-in under package metadata and Actions
 Inspect the **actual destination workflow** before recommending secrets.
 This template's [Build workflow](.github/workflows/build.yml) passes the
 seven Apple names above only to its `apple_signing == 'true'` step (six
-required, the identity pin optional), and the three `AZURE_*` names only to
-its `azure/login` step in the `sign-windows` job, which runs on every Build;
-its
+required, the identity pin optional). Windows signing uses the central
+reusable workflow without caller Azure secrets. Its
 [CI workflow](.github/workflows/ci.yml),
 [Bump version workflow](.github/workflows/bump-version.yml) and unsigned releases need none.
 Adapted unsigned or Windows-only workflows may likewise need no Apple secrets.
