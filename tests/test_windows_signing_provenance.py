@@ -183,7 +183,7 @@ class WindowsSigningProvenanceTests(unittest.TestCase):
         evidence_path = directory / "evidence.json"
         evidence_path.write_text(json.dumps(evidence))
         run = {"id": 123, "run_attempt": 1, "event": "workflow_dispatch",
-               "path": ".github/workflows/build.yml", "head_branch": "main",
+               "path": ".github/workflows/ci.yml", "head_branch": "main",
                "head_sha": "a" * 40, "repository": {"id": 1484596653}}
         artifact = {"id": 456, "expired": False, "name": "windows-signed-123-1",
                     "digest": "sha256:" + "b" * 64,

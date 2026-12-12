@@ -15,7 +15,7 @@ import build_provenance
 
 TARGET = "windows-x64"
 REPOSITORY = "miyako/docling-4d"
-CALLER = REPOSITORY + "/.github/workflows/build.yml@refs/heads/main"
+CALLER = REPOSITORY + "/.github/workflows/ci.yml@refs/heads/main"
 SERVICE = ("miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
            "@64b109de5473650452815bffe045dc2006abfaf4")
 FILES = ("docling.exe", "engine/docling-rs.exe")
@@ -66,7 +66,7 @@ def central(root):
     artifact = api_json(f"/repos/{REPOSITORY}/actions/artifacts/{signed_id}")
     run_meta = artifact.get("workflow_run") or {}
     if (str(run.get("id")) != run_id or str(run.get("run_attempt")) != attempt
-            or run.get("event") != "workflow_dispatch" or run.get("path") != ".github/workflows/build.yml"
+            or run.get("event") != "workflow_dispatch" or run.get("path") != ".github/workflows/ci.yml"
             or run.get("head_branch") != "main" or run.get("head_sha") != sha
             or str((run.get("repository") or {}).get("id")) != "1484596653"
             or str(artifact.get("id")) != signed_id or artifact.get("expired")

@@ -207,28 +207,35 @@ class WorkflowTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     workflow_contract.configuration(self.root)
 
-    def test_central_signing_contract_mutations_fail(self):
+    def test_azure_signing_contract_mutations_fail(self):
         path = self.root / ".github/workflows/build.yml"
         original = path.read_text()
         cases = [
             lambda d: d["jobs"]["sign-windows"].update(permissions={"contents": "read"}),
             lambda d: d["jobs"]["sign-windows"].update(permissions={
-                "contents": "read", "actions": "read", "id-token": "write", "attestations": "write"}),
+                "contents": "read", "id-token": "write", "attestations": "write"}),
             lambda d: d["jobs"]["compile"].update(permissions={
                 "contents": "read", "id-token": "write"}),
-            lambda d: d["jobs"]["sign-windows"].update(uses="miyako/4d-windows-signing/.github/workflows/sign-windows.yml@main"),
-            lambda d: d["jobs"]["sign-windows"]["with"].update(**{"unsigned-artifact-id": "123"}),
-            lambda d: d["jobs"]["finalize-windows"].update(needs=["preflight"]),
-            lambda d: next(s for s in d["jobs"]["prepare-windows"]["steps"]
+            lambda d: d["jobs"]["sign-windows"].update({"runs-on": "ubuntu-24.04"}),
+            lambda d: d["jobs"]["sign-windows"].update(needs=["preflight"]),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
                            if "windows_signing_provenance.py snapshot" in s.get("run", "")).update({"if": "false"}),
-            lambda d: next(s for s in d["jobs"]["finalize-windows"]["steps"]
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
                            if "windows_signing_provenance.py finalize" in s.get("run", "")).update({"if": "false"}),
-            lambda d: d["jobs"]["finalize-windows"]["steps"].reverse(),
-            lambda d: next(s for s in d["jobs"]["prepare-windows"]["steps"]
-                           if s.get("id") == "unsigned")["with"].update(path="build/windows-x64"),
-            lambda d: next(s for s in d["jobs"]["finalize-windows"]["steps"]
-                           if "windows_signing_provenance.py central" in s.get("run", "")).update({"if": "false"}),
-            lambda d: d["jobs"]["sign-windows"].update(secrets="inherit"),
+            lambda d: d["jobs"]["sign-windows"]["steps"].reverse(),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
+                           if s.get("uses") == "azure/login@v3")["with"].update(
+                **{"client-id": "${{ secrets.AZURE_OTHER }}"}),
+            lambda d: next(s for s in d["jobs"]["sign-windows"]["steps"]
+                           if s.get("uses") == "azure/artifact-signing-action@v2")["with"].update(
+                **{"files-folder": "${{ github.workspace }}/build/macos-arm64"}),
+            lambda d: d["jobs"]["sign-windows"]["steps"].append(
+                {"uses": "azure/login@v3", "with": {
+                    "client-id": "${{ secrets.AZURE_CLIENT_ID }}",
+                    "tenant-id": "${{ secrets.AZURE_TENANT_ID }}",
+                    "subscription-id": "${{ secrets.AZURE_SUBSCRIPTION_ID }}"}}),
+            lambda d: d["jobs"]["sign-windows"].update(env={
+                "AZURE_TENANT_ID": "${{ secrets.AZURE_TENANT_ID }}"}),
             lambda d: next(s for s in d["jobs"]["compile"]["steps"]
                            if s.get("uses") == "actions/download-artifact@v4"
                            and s["with"]["name"] == "cli-windows-x64-signed")["with"].update(
@@ -242,6 +249,28 @@ class WorkflowTests(unittest.TestCase):
         for action in cases:
             with self.subTest(action=action):
                 self.mutate("build", action)
+                with self.assertRaises(ValueError):
+                    workflow_contract.validate(self.root)
+                path.write_text(original)
+
+    def test_nonpublishing_canary_guards_are_mandatory(self):
+        path = self.root / ".github/workflows/ci.yml"
+        original = path.read_text()
+        cases = [
+            lambda d: d["on"]["workflow_dispatch"]["inputs"]["windows_signing_canary"].update(default=True),
+            lambda d: d["jobs"]["canary-prepare"].update({"if": "true"}),
+            lambda d: d["jobs"]["canary-sign"].update(uses="miyako/4d-windows-signing/.github/workflows/sign-windows.yml@main"),
+            lambda d: d["jobs"]["canary-sign"]["with"].update(**{"unsigned-artifact-id": "123"}),
+            lambda d: d["jobs"]["canary-verify"].update(needs="canary-prepare"),
+            lambda d: d["jobs"]["canary-verify"]["steps"].pop(-2),
+            lambda d: d["jobs"]["canary-prepare"]["steps"][-1]["with"].update(path="build/windows-x64"),
+            lambda d: d["jobs"]["oidc-probe"].update({"if": "true"}),
+            lambda d: d["jobs"]["oidc-probe"]["steps"][0].update(run="echo $ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+            lambda d: d["jobs"]["oidc-probe"]["steps"].append({"run": "echo token"}),
+        ]
+        for action in cases:
+            with self.subTest(action=action):
+                self.mutate("ci", action)
                 with self.assertRaises(ValueError):
                     workflow_contract.validate(self.root)
                 path.write_text(original)
