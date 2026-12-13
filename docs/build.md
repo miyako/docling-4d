@@ -180,8 +180,9 @@ It publishes only after compiled-host acceptance, and only when someone with
 access dispatches it on main.
 
 `release-policy.json` requires Developer ID signing and Apple notarization for
-every release. The released ZIP is repacked from the notarized, stapled DMG
-and revalidated in a compiled 4D host before publication.
+every release. Apple signing covers the adapter, engine, Intel ONNX Runtime
+and compiled 4D libraries. The released ZIP is repacked from the notarized,
+stapled DMG and revalidated in a compiled 4D host before publication.
 
 Do not deploy the central release integration or remove the existing direct
 signing FIC until the central signer has passed a nonpublishing canary. CI's manual main-branch dispatch

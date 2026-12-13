@@ -326,8 +326,18 @@ def prepare_payload(root, scratch, config, unsigned):
     """Reproduce the unsigned artifact to bind every archive byte to compilation."""
     mirror = scratch / "inputs"
     mirror.mkdir()
-    for name in ("template.json", "package.json", "LICENSE"):
-        shutil.copy2(root / name, mirror / name)
+    names = ["template.json", "package.json", "LICENSE"]
+    if (root / "workflow-contract.json").exists():
+        names.append("workflow-contract.json")
+    if (root / "upstream.json").exists():
+        names.extend(("upstream.json", "cli/models-manifest.json"))
+    for name in names:
+        source = root / name
+        if not source.is_file() or any(path.is_symlink() for path in (source, *source.parents)):
+            raise SigningError("package reproduction input must be a regular file: " + name)
+        target = mirror / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
     component = root / "component" / config["repository"]
     if component.is_symlink() or component.parent.is_symlink():
         raise SigningError("component directories must not be symlinks")
@@ -516,9 +526,13 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
             payload, staged = prepare_payload(root, scratch, config, unsigned)
             before = snapshot(staged)
             mac = staged / "Resources/bin/macOS" / config["cli"]
+            signed = [mac]
+            if (root / "upstream.json").is_file():
+                import docling_assets
+                signed.extend(staged / "Resources/bin/macOS" / name
+                              for name in (docling_assets.ENGINE, docling_assets.RUNTIME))
             libraries = [path for path in sorted((staged / "Libraries").rglob("*"))
                          if path.is_file()]
-            signed = [mac]
             for path in libraries:
                 try:
                     macho_architectures(path)
