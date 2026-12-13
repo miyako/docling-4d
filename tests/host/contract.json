@@ -465,6 +465,18 @@
     ],
     "assertions": [
       {
+        "path": "/shutdown/ok",
+        "equals": true
+      },
+      {
+        "path": "/shutdown/cancelled",
+        "equals": 0
+      },
+      {
+        "path": "/shutdown/forced",
+        "equals": 0
+      },
+      {
         "path": "/renamedExecutable",
         "equals": {
           "ok": true,

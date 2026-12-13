@@ -258,6 +258,7 @@ class HostRunnerTests(unittest.TestCase):
         self.assertNotIn("shell", kwargs)
         self.assertEqual(kwargs, {"check": True, "timeout": 120})
         self.assertIn("--startup-method=Smoke", args)
+        self.assertNotIn("--skip-onstartup", args)
         request_path = Path(next(arg.split("=", 1)[1] for arg in args if arg.startswith("--user-param=")))
         self.assertIn("日本語", str(request_path))
         if runner.os.name == "nt":
@@ -435,6 +436,16 @@ class LiveContractTests(unittest.TestCase):
         status["cases"] = status["cases"][:12]
         with self.assertRaises(ValueError):
             runner.validate_status(status, LIVE_CONTRACT, False)
+
+    def test_live_contract_requires_clean_on_exit(self):
+        assertions = [entry for entry in LIVE_CONTRACT["execution"]["assertions"]
+                      if entry["path"].startswith("/shutdown/")]
+        self.assertEqual(len(assertions), 3)
+        runner._assertions({"shutdown": {"ok": True, "cancelled": 0, "forced": 0}}, assertions)
+        for shutdown in (None, {"ok": True, "cancelled": 1, "forced": 0},
+                         {"ok": True, "cancelled": 0, "forced": 1}):
+            with self.subTest(shutdown=shutdown), self.assertRaises(ValueError):
+                runner._assertions({"shutdown": shutdown}, assertions)
 
     def test_host_timeout_is_bounded(self):
         self.assertEqual(runner.host_timeout({}), 120)

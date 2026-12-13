@@ -237,7 +237,7 @@ def test_4d(root, tool4d, component=None):
             host_request["fixtures"] = str(staged_fixtures)
         request.write_text(json.dumps(host_request, ensure_ascii=False) + "\n", encoding="utf-8")
         subprocess.run([str(Path(tool4d).resolve()), str(host / "Project" / "Host.4DProject"),
-                        "--skip-onstartup", "--startup-method=Smoke", "--dataless",
+                        "--startup-method=Smoke", "--dataless",
                         "--user-param=" + str(request)], check=True, timeout=host_timeout(contract))
         _no_symlinks(staged_output, recursive=False)
         if not staged_output.is_file() or staged_output.is_symlink():
