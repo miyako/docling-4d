@@ -16,6 +16,7 @@ tested, and the component is not release ready.**
 | Real engine tests | PDF → md/json/chunks/dclx; DCLX re-import; hierarchical and hybrid chunkers; OCR and options; DOCX/HTML/MD/XLSX/PPTX/audio; Blob and Text stdin; batch files and folder; structured failures (corrupt, encrypted); model corruption fails closed; stderr warnings are not failure | add `DOCLING_4D_RESOURCES=<assembled Resources> DOCLING_4D_REQUIRE_ENGINE=1` |
 | CLI contract vectors | `tests/cli-contract.json`: build stage (bare adapter) and component stage (assembled resources) | `build_cli.py` (build stage); `python3 scripts/test_contract.py --resources <Resources>` |
 | 4D host (source and compiled) | `tests/host/Project/Sources/Methods/Smoke.4dm`: see below | `scripts/test_4d.py` (via `accept_local.py` / `accept_hosted.py`) |
+| 4D shutdown regression (macOS) | Active Docling job, normal and unexpected-error exits; controlled adapter instead of the engine | `TOOL4D_INTEGRATION=/path/to/tool4d python3 -m unittest discover -s tests -p test_host_shutdown.py -v` |
 
 The 4D host fixture checks the following, with the runner validating
 `tests/host/contract.json`:
@@ -50,6 +51,8 @@ The 4D host fixture checks the following, with the runner validating
   * exactly-once callback counts
   * no jobs left afterwards
   * idle terminate
+  * host `On Exit` termination runs without remaining jobs; unexpected errors
+    retain the original failure report before shutdown cleanup
 * **Template generic checks:**
   * renamed executable
   * missing executable

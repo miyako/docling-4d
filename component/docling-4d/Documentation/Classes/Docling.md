@@ -144,6 +144,10 @@ Synchronous results and async callback results use the same schema.
 * A validation failure in `convertAsync` is also delivered through the callback,
   after the handle has been returned.
 
+The host must drain outstanding jobs in its `On Exit` database method before
+4D shuts down. Without this cleanup, shutdown can abort workers before their
+callbacks run.
+
 ```4d
 // On Exit
 cs.docling.Docling.new().terminate(10000)
