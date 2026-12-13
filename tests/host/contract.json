@@ -29,7 +29,7 @@
       },
       {
         "path": "/version/stdout",
-        "equals": "{\"protocol\":1,\"version\":\"0.1.14\"}\n"
+        "equals": "{\"protocol\":1,\"version\":\"0.1.15\"}\n"
       },
       {
         "path": "/version/stderr",
@@ -43,7 +43,7 @@
         "path": "/version/value",
         "equals": {
           "protocol": 1,
-          "version": "0.1.14"
+          "version": "0.1.15"
         }
       },
       {
@@ -480,7 +480,7 @@
         "path": "/renamedExecutable",
         "equals": {
           "ok": true,
-          "stdout": "{\"protocol\":1,\"version\":\"0.1.14\"}\n",
+          "stdout": "{\"protocol\":1,\"version\":\"0.1.15\"}\n",
           "stderr": "",
           "exitCode": 0
         }
