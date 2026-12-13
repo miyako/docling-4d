@@ -41,12 +41,17 @@ def verify_signing_proof(root, config, revision, compile_input, unsigned_hash, a
         raise ValueError("signing proof requires verified CLI and native Libraries")
     paths = [entry["path"] for entry in signed]
     cli = "Resources/bin/macOS/" + config["cli"]
+    executables = {cli}
+    if (Path(root) / "upstream.json").is_file():
+        import docling_assets
+        executables.update("Resources/bin/macOS/" + name
+                           for name in (docling_assets.ENGINE, docling_assets.RUNTIME))
     if (len(set(paths)) != len(paths)
-            or not {cli, "Libraries/lib4d-arm64.dylib"} <= set(paths)
-            or any(path != cli and (not path.startswith("Libraries/")
+            or not (executables | {"Libraries/lib4d-arm64.dylib"}) <= set(paths)
+            or any(path not in executables and (not path.startswith("Libraries/")
                    or any(token in ("", ".", "..") for token in path.split("/"))
                    or "\\" in path or ":" in path) for path in paths)):
-        raise ValueError("signing proof paths must identify the configured CLI and native Libraries")
+        raise ValueError("signing proof paths must identify all required macOS binaries and native Libraries")
     return proof
 
 

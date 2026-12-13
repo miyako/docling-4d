@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import sign_release as signing
 import package_component
+import docling_assets
+import release_assets
 import test_delivery as delivery
 
 
@@ -520,6 +522,58 @@ class SigningTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsigned ZIP does not match"):
             self.sign()
         self.assertEqual(self.tools.calls, [[signing.GIT, "rev-parse", "HEAD"]])
+
+    def test_signing_reproduces_package_with_workflow_contract(self):
+        shutil.copy2(ROOT / "workflow-contract.json", self.root / "workflow-contract.json")
+        self.fixture.write_status()
+        self.unsigned = package_component.package(self.root, repository="miyako/UuidTest", tag="0.1.0")
+        proof = self.sign()
+        self.assertEqual(proof["unsignedCompileInputSHA256"], self.fixture.status["input_sha256"])
+
+    def test_docling_signs_and_proves_all_macos_binaries(self):
+        shutil.copy2(ROOT / "workflow-contract.json", self.root / "workflow-contract.json")
+        (self.root / "upstream.json").write_text("{}")
+        (self.root / "cli").mkdir(exist_ok=True)
+        (self.root / "cli/models-manifest.json").write_text('{"files":[]}')
+        mac = self.fixture.component / "Resources/bin/macOS"
+        (mac / docling_assets.ENGINE).write_bytes(delivery.synthetic_universal())
+        (mac / docling_assets.RUNTIME).write_bytes(delivery.synthetic_universal()[48:80])
+        self.fixture.write_status()
+        validated = []
+
+        def validate(root, component):
+            root = Path(root)
+            self.assertTrue((root / "upstream.json").is_file())
+            self.assertEqual((root / "cli/models-manifest.json").read_text(), '{"files":[]}')
+            validated.append(root)
+
+        with patch.object(docling_assets, "validate", side_effect=validate):
+            self.unsigned = package_component.package(self.root, repository="miyako/UuidTest", tag="0.1.0")
+            unsigned_hash = signing.sha256(self.unsigned)
+            proof = self.sign()
+        self.assertEqual(len(validated), 2)
+        self.assertNotEqual(validated[0], validated[1])
+        paths = {entry["path"] for entry in proof["signedFiles"]}
+        expected = {"Resources/bin/macOS/" + name for name in (
+            "uuid-test", docling_assets.ENGINE, docling_assets.RUNTIME)}
+        self.assertTrue(expected <= paths)
+        signed = {Path(args[-1]).name for args in self.tools.calls
+                  if args[0] == signing.CODESIGN and args[1] == "--force"}
+        self.assertTrue({"uuid-test", docling_assets.ENGINE, docling_assets.RUNTIME} <= signed)
+        assets = [{"path": "dist/UuidTest" + suffix,
+                   "sha256": signing.sha256(self.root / ("dist/UuidTest" + suffix))}
+                  for suffix in (".zip", ".dmg")]
+        release_assets.verify_signing_proof(
+            self.root, self.fixture.config, "a" * 40, self.fixture.status["input_sha256"],
+            unsigned_hash, assets)
+        for missing in (docling_assets.ENGINE, docling_assets.RUNTIME):
+            altered = dict(proof, signedFiles=[entry for entry in proof["signedFiles"]
+                                             if not entry["path"].endswith("/" + missing)])
+            (self.root / "dist/UuidTest-signing.json").write_text(json.dumps(altered))
+            with self.assertRaisesRegex(ValueError, "all required macOS binaries"):
+                release_assets.verify_signing_proof(
+                    self.root, self.fixture.config, "a" * 40, self.fixture.status["input_sha256"],
+                    unsigned_hash, assets)
 
     def test_snapshot_checks_windows_docs_layout_and_permissions(self):
         before = {"a": (b"old", 0o755), "b": (b"stable", 0o644), "dir": (None, 0o755)}

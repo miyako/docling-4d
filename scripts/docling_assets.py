@@ -136,7 +136,7 @@ def validate(root, component):
     _universal(resources / "bin/macOS" / ENGINE)
     _thin_x86_64(resources / "bin/macOS" / RUNTIME)
     _pe_x64(resources / "bin/Windows" / (ENGINE + ".exe"))
-    models.verify(resources / "models")
+    models.verify(resources / "models", Path(root) / "cli/models-manifest.json")
     _, runtime_notices = onnxruntime_notices(root)
     for name in (*REQUIRED_NOTICES, *runtime_notices):
         path = resources / "licenses" / name

@@ -56,7 +56,7 @@ class DoclingAssetsTests(unittest.TestCase):
 
     def test_complete_resources_pass(self):
         self.assertTrue(docling_assets.validate(ROOT, self.component))
-        self.verify.assert_called_once_with(self.resources / "models")
+        self.verify.assert_called_once_with(self.resources / "models", ROOT / "cli/models-manifest.json")
 
     def test_thin_or_wrong_engine_fails(self):
         (self.resources / "bin/macOS/docling-rs").write_bytes(universal((0x0100000C,)))
