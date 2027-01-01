@@ -80,34 +80,17 @@ or packaging; do not turn an SDK requirement into a component resource.
    `NOTARYTOOL_TEAM_ID`; optional `CODESIGN_APPLE_ID` only pins it), signs an isolated copy, notarizes/staples its DMG, repacks
    the ZIP from the final mounted DMG and reruns exact final ZIP compiled-host
    acceptance. Missing credentials or signing errors never downgrade to unsigned.
-   Keep CI nonpublishing plus two manual release-facing actions: **Bump version**
-   in `bump-version.yml` and **Build** in `build.yml`. A fourth workflow,
-   **Icons** (`icons.yml`), is nonpublishing: a push that changes
-   `assets/logo.png` regenerates the derived SVG/Resources copies and commits
-   them back. Bump version accepts
-   patch/minor/major (default patch). `release_source.py bump` validates immutable
-   dispatch SHA, clean checkout, current version surfaces and selected branch
-   remote HEAD exactly equal to dispatch SHA (fails if moved). It increments the
-   greater of current authoritative source version and stable `X.Y.Z`/legacy
-   `vX.Y.Z` history, or source alone without stable history; each Bump increments
-   source, never reusing an old retry candidate. It synchronizes version metadata/contracts/
-   docs and commits only synchronized source metadata to the explicitly selected
-   dispatch branch, staging bounded surfaces and non-force pushing only that
-   branch. It performs no builds, tags, releases or workflow dispatch.
-   Separately authorized Build remains main-only and accepts no
-   inputs, never version/tag/bump/mode/signing input. It checks out
-   immutable dispatch `github.sha`, derives stable prefix-free `X.Y.Z` from
-   synchronized source metadata. Before expensive reusable CI, nonmutating
-   `release_source.py` preflight requires main dispatch/HEAD exactly equal to
-   `github.sha`, clean/exact source, all version surfaces validated with
-   `bump_release.plan` at the same version, source version greater than stable
-   published tag history, no collisions and main ancestry. Main may advance
-   later, but source stays at dispatch SHA, never newer main HEAD. Pass that same full SHA
-   through CI, acceptance and final publication, preserving every package,
-   compiler, runtime, provenance and signing gate. Downloaded asset/hash/
-   final-host acceptance precedes tag/release creation; recheck collisions and
-   ancestry before publication. Never clobber, precreate tags or enable tag-push
-   publication. Build does not bump or commit source metadata.
+   Keep CI nonpublishing and use one main-only **Build** `workflow_dispatch` for the
+   complete release. Its `mode` input accepts patch/minor/major (default patch). The
+   preflight reads the root plist, bumps and synchronizes all registered version surfaces,
+   commits the prepared source, and validates the prepared commit, clean checkout, remote
+   branch state and main ancestry before reusable CI. `DISPATCH_SHA` / `github.sha` remains
+   the original run identity for artifact metadata; `RELEASE_SHA` is the prepared commit
+   used for native evidence, signing proofs and the new prefix-free tag. Signing policy
+   remains in `release-policy.json`; all package, compiler, runtime, provenance, signing
+   and final-host gates remain mandatory. No separate bump dispatch, version/tag input,
+   automatic tag-push release or clobber of existing tags/releases is used.
+
 
 ## Hosted CI failure signatures (triage before touching workflows)
 
@@ -148,7 +131,7 @@ repository; none of them surface a normal error message:
 
 Before initialization or workflow tests, install the pinned development-only
 `tooling/requirements-workflow.txt` in a Python environment and run
-`python3 scripts/workflow_contract.py --root .`. Initialization, CI, Bump version and Build
+`python3 scripts/workflow_contract.py --root .`. Initialization, CI and the combined Build
 enforce the inherited workflows. Use `workflow-contract.json` only for supported
 configuration; see [the extension contract](../../../AGENTS.md#enforced-generated-contract-and-bounded-configuration).
 Follow [the release entry points and handoff rules](../../../AGENTS.md#release-entry-points-handoff-and-bounded-waiting)

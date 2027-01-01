@@ -117,7 +117,7 @@ Success goes to stdout and failure to stderr.
 
 | Command | Exit / stdout / stderr |
 |---|---|
-| `docling --version` | 0 / `{"protocol":1,"version":"0.1.15"}` + LF / empty |
+| `docling --version` | 0 / `{"protocol":1,"version":"21.0.0"}` + LF / empty |
 | `docling --capabilities` | 0 / `{"protocol":1,"value":{...}}` + LF / empty |
 | `docling --request <file>` | 0 / `{"protocol":1,"value":{"format":…,"outputPath":…}}` + LF / engine diagnostics |
 | invalid request or option | 2 / empty / `{"protocol":1,"error":{"code":…,"message":…,"details":{"field":…,"value":…}}}` |
@@ -138,7 +138,7 @@ python3 scripts/models.py fetch --dest build/models
 python3 scripts/ci_config.py assemble --root .
 ```
 
-The CI workflows are `ci.yml`, `bump-version.yml` and `build.yml`. Their shape
+The workflows are `ci.yml`, `build.yml` and `icons.yml`. Their shape
 is pinned by `workflow-contract.json` and checked with
 `scripts/workflow_contract.py`, after installing
 `tooling/requirements-workflow.txt`. The native CI jobs work as follows:
@@ -159,8 +159,8 @@ Dependency manager resolves the tag. The
 scheme uses host-aligned tags such as `20.2.3` (LTS) or `20R3.2` (R releases).
 It is a different, deliberate choice, and this component does not use it.
 
-Use **Actions → Bump version** for a source-only version commit. Use
-**Actions → Build** on main to build, accept and publish. Neither runs without
+Use **Actions → Build** on main with `mode` patch/minor/major (default patch)
+to bump and synchronize source metadata, then build, accept and publish the prepared commit. Neither runs without
 explicit authorization. Apple signing and notarization are required for every
 release by `release-policy.json`; Windows binaries are signed through the pinned
 central Azure Artifact Signing workflow, after this repository is enrolled.
@@ -175,3 +175,23 @@ engine, Rust crates, ONNX Runtime, models and fonts carry their own licenses.
 Their notices are in `Resources/licenses/`, with an index in
 [licenses/README.md](component/docling-4d/Resources/licenses/README.md), and
 `Resources/models/`. tool4d is not bundled.
+
+
+## Component package layout and releases
+
+The authoritative component version is stored in the root `Info.plist` and is
+synchronized with `package.json`, `template.json`, CLI metadata, documentation
+and host contracts. Release archives contain `<repository>.4dbase/Contents/`
+with `Contents/Info.plist` and the component resources under `Contents/`.
+
+For tool4d 20.8 host acceptance only, `scripts/test_4d.py` stages a temporary
+exact-byte runtime view with the archived `.4DZ`, `Resources`, and `Libraries`
+adjacent to one another. This view is test-only and is never substituted for the
+strict `Contents/`-based release ZIP.
+
+Run **Build** on `main` with the optional semantic `mode` input (patch is the
+default). One dispatch bumps and synchronizes the plist and other version
+surfaces, commits the prepared source, validates that exact commit, and uses
+the bumped version as the prefix-free tag. The former standalone version-bump
+workflow is no longer used. Existing tags, releases and signing policy entries
+are not rewritten.

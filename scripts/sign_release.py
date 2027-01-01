@@ -326,7 +326,7 @@ def prepare_payload(root, scratch, config, unsigned):
     """Reproduce the unsigned artifact to bind every archive byte to compilation."""
     mirror = scratch / "inputs"
     mirror.mkdir()
-    names = ["template.json", "package.json", "LICENSE"]
+    names = ["template.json", "package.json", "LICENSE", "Info.plist"]
     if (root / "workflow-contract.json").exists():
         names.append("workflow-contract.json")
     if (root / "upstream.json").exists():
@@ -525,13 +525,15 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
         try:
             payload, staged = prepare_payload(root, scratch, config, unsigned)
             before = snapshot(staged)
-            mac = staged / "Resources/bin/macOS" / config["cli"]
+            contents = staged / "Contents"
+            resource_root = contents if contents.is_dir() else staged
+            mac = resource_root / "Resources/bin/macOS" / config["cli"]
             signed = [mac]
             if (root / "upstream.json").is_file():
                 import docling_assets
-                signed.extend(staged / "Resources/bin/macOS" / name
+                signed.extend(resource_root / "Resources/bin/macOS" / name
                               for name in (docling_assets.ENGINE, docling_assets.RUNTIME))
-            libraries = [path for path in sorted((staged / "Libraries").rglob("*"))
+            libraries = [path for path in sorted((resource_root / "Libraries").rglob("*"))
                          if path.is_file()]
             for path in libraries:
                 try:
