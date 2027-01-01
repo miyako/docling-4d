@@ -1,6 +1,6 @@
 [package]
 name = "docling"
-version = "0.1.15"
+version = "21.0.0"
 edition = "2021"
 publish = false
 description = "Protocol adapter between the docling-4d 4D component and the pinned upstream docling-rs engine"

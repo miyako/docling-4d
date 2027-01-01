@@ -135,8 +135,8 @@ class AdapterTests(unittest.TestCase):
 
     def test_version_is_exact(self):
         result = run(self.adapter, ["--version"])
-        # Literal on purpose: Bump version rewrites it with the other surfaces.
-        expected = b'{"protocol":1,"version":"0.1.15"}\n'
+        # Literal on purpose: combined Build rewrites it with the other surfaces.
+        expected = b'{"protocol":1,"version":"21.0.0"}\n'
         self.assertEqual(json.loads(expected)["version"], VERSION)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, expected, b""))
 
